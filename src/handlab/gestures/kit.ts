@@ -53,9 +53,17 @@ export function hang(r: MovementRig, s: Side, angles: HandAngles, arm: ArmAngles
 
 export const quatOf = (r: MovementRig, i: number) => r.bones[i].getWorldQuaternion(new Quaternion())
 
+/**
+ * Seat height and the pelvis over it. With both feet flat the ankles sit 76 mm above the floor and
+ * the shins hang from knees at 84 degrees, which puts the thighs' top at 0.45 m: a 45 cm chair, the
+ * standard seat height. A lower seat leaves the feet sunk into the floor (`check:handlab` flags it).
+ */
+export const SEAT_TOP = 0.453
+const SEAT_ROOT_Y = 0.558
+
 /** Seat the skeleton on a simple chair bench with both feet resting flat on the floor (y=0). */
 export function sitInChair(r: MovementRig): PropSpec {
-  r.root.position.set(0, 0.5, -0.2)
+  r.root.position.set(0, SEAT_ROOT_Y, -0.2)
   setLeg(r, 1, [84, 2, 84, 0, 0, 0])
   setLeg(r, -1, [84, 2, 84, 0, 0, 0])
   r.root.updateMatrixWorld(true)
@@ -63,7 +71,7 @@ export function sitInChair(r: MovementRig): PropSpec {
   return {
     kind: 'box',
     name: 'chair-seat',
-    centre: V(0, 0.375, -0.17),
+    centre: V(0, SEAT_TOP - 0.02, -0.17),
     size: [0.43, 0.04, 0.38],
     color: '#394048',
   }

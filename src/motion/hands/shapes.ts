@@ -58,10 +58,10 @@ export const openAngles = (spread = 6): HandAngles => ({
 
 /** Power fist: every finger closed on the palm; the thumb is placed by the caller's thumb style. */
 export const fistAngles = (): HandAngles => ({
-  mcp: [88, 90, 92, 94],
-  pip: [104, 106, 108, 108],
-  dip: [68, 70, 72, 70],
-  fan: [0, 0, 0, 0],
+  mcp: [79, 85, 90, 94],
+  pip: [91, 98, 106, 108],
+  dip: [55, 62, 70, 70],
+  fan: [3, 0, 0, -1],
   thumb: [32, 24, 28, 36, 26],
 })
 

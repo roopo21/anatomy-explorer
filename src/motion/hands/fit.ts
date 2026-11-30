@@ -292,6 +292,12 @@ export interface ThumbGoal {
   avoid?: Surface
   /** Which thumb capsules `avoid` applies to (default both); 1 is the distal phalanx. */
   avoidCaps?: number[]
+  /**
+   * Keep the thumb this much (m) further out of `avoid`. The solver's thumb capsules follow the rig
+   * joints, and the atlas thumb bones lie up to 20 mm nearer a surface than those capsules do;
+   * `check:handlab` measures the bones, so a gesture that fails there sets this from that number.
+   */
+  avoidMargin?: number
   /** Capsule index on the thumb to use as the pad: 1 = distal phalanx. */
   pad?: number
   /** Point along the pad capsule (0..1, default 0.55). */
@@ -320,7 +326,7 @@ export function placeThumb(r: MovementRig, s: Side, a: HandAngles, goal: ThumbGo
     if (goal.facing) c += (1 + pad.palmar.dot(goal.facing)) ** 2 * 3
     if (goal.avoid)
       for (const k of goal.avoidCaps ?? [0, 1])
-        c += Math.max(0, -clearance(caps[k], goal.avoid)) ** 2 * 2e4
+        c += Math.max(0, (goal.avoidMargin ?? 0) - clearance(caps[k], goal.avoid)) ** 2 * 2e4
     if (goal.prefer)
       for (let k = 0; k < 5; k++) c += ((a.thumb[k] - goal.prefer[k]) / 90) ** 2 * 0.5
     return c

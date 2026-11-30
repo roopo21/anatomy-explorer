@@ -30,6 +30,7 @@ import {
   type Surface,
 } from '../src/motion/hands/fit'
 import { HAND_RANGES } from '../src/motion/hands/ranges'
+import { ANKLE_Y } from '../src/motion/joints'
 import { createMovementRig, restPose } from '../src/motion/movementRig'
 
 type Part = 'index' | 'middle' | 'ring' | 'little' | 'thumb' | 'palm'
@@ -186,6 +187,8 @@ interface Expect {
   contacts?: Contact[]
   /** Weight-bearing palm: wrist extension up to `plantedWrist` (default is the active range). */
   plantedWrist?: boolean
+  /** Both feet stand flat on the floor: soles level, ankles at standing height. */
+  feetFlat?: boolean
   /** Fingers close index to little in this gesture. */
   cascade?: 'flexed' | 'free'
   /** Fingertip must not touch fingers of other rays (default true). */
@@ -337,7 +340,10 @@ const EXPECT: Record<string, Expect> = {
     },
   },
   'band-grip': {
-    cascade: 'flexed',
+    // The handle crosses the palm obliquely, from the index knuckle to the little finger's (see
+    // `gripPoint`), so it lies nearer the little finger's knuckle and that finger closes less. The
+    // ulnar-flexes-more cascade holds for a fist, not for an oblique handle.
+    cascade: 'free',
     across: true,
     contacts: [
       { prop: 'band-handle', parts: DIGITS, window: [-PRESS * 1000, 5.5] },
@@ -345,14 +351,19 @@ const EXPECT: Record<string, Expect> = {
     ],
   },
   'chair-edge': {
-    cascade: 'flexed',
+    // The little finger lies along the cushion's side face while the other three hook under it, so
+    // the cascade does not apply to a hook against a flat edge.
+    cascade: 'free',
+    feetFlat: true,
     contacts: [
-      { prop: 'chair-seat', parts: DIGITS, window: [-PRESS * 1000, 6] },
+      // The 9 mm rounded edge presses the little finger's thin pulp about 1 mm further than the others.
+      { prop: 'chair-seat', parts: DIGITS, window: [-PRESS * 1000 - 1.5, 6] },
       { prop: 'chair-seat', parts: ['thumb'], window: [-PRESS * 1000, 9] },
     ],
   },
   'basketball-dribble': {
     cascade: 'free',
+    feetFlat: true,
     contacts: [
       // The pads sit on the ball while the hand controls it; between the push and the catch the ball is away.
       {
@@ -372,8 +383,8 @@ const EXPECT: Record<string, Expect> = {
       const k = c.side === 1 ? 'L.' : 'R.',
         out: string[] = []
       // A dribble is played from the wrist and fingers with the elbow bent, never locked.
-      if (m[k + 'elbow.flexion'] < 10)
-        out.push('elbow ' + m[k + 'elbow.flexion'].toFixed(1) + ' (dribbling keeps 10 or more)')
+      if (m[k + 'elbow.flexion'] < 15)
+        out.push('elbow ' + m[k + 'elbow.flexion'].toFixed(1) + ' (dribbling keeps 15 or more)')
       return out
     },
   },
@@ -415,7 +426,13 @@ const EXPECT: Record<string, Expect> = {
             ' mm)',
         )
       else if (Math.abs(i) < 0.004 || Math.abs(mid) < 0.004)
-        out.push('a finger sits on the seam line instead of straddling it')
+        out.push(
+          'a finger sits on the seam line instead of straddling it (' +
+            (i * 1000).toFixed(0) +
+            ', ' +
+            (mid * 1000).toFixed(0) +
+            ' mm)',
+        )
       return out
     },
   },
@@ -520,6 +537,18 @@ for (const g of gestures as Gesture[]) {
               )
         }
       }
+      if (expect.feetFlat)
+        for (const i of [12, 15]) {
+          const foot = rig.bones[i + 2],
+            q = foot.getWorldQuaternion(new Quaternion()),
+            // The sole's normal is the foot's own up axis; flat means it points straight up.
+            tilt = new Vector3(0, 1, 0).applyQuaternion(q).angleTo(new Vector3(0, 1, 0)) * 57.3,
+            ankle = foot.getWorldPosition(new Vector3()).y - ANKLE_Y
+          if (tilt > 5)
+            report(g.id, side, t, 'foot tilt', tilt.toFixed(1) + ' degrees off the floor')
+          if (Math.abs(ankle) > 0.004)
+            report(g.id, side, t, 'foot height', (ankle * 1000).toFixed(0) + ' mm from standing')
+        }
       // Contacts and penetration against every prop and the floor.
       for (const [name, s] of [...props, ['floor', FLOOR] as const]) {
         const claims = (expect.contacts ?? []).filter(
@@ -544,9 +573,11 @@ for (const g of gestures as Gesture[]) {
         const free: Part[] = (
           ['index', 'middle', 'ring', 'little', 'thumb', 'palm'] as Part[]
         ).filter((p) => !claimed.has(p))
-        const mm = gap(list, free, s) * 1000
-        if (mm < -PRESS * 1000 - 0.5)
-          report(g.id, side, t, 'penetrates ' + name, mm.toFixed(1) + ' mm')
+        for (const part of free) {
+          const mm = gap(list, [part], s) * 1000
+          if (mm < -PRESS * 1000 - 0.5)
+            report(g.id, side, t, part + ' penetrates ' + name, mm.toFixed(1) + ' mm')
+        }
       }
       // Digits do not pass through one another, the palm or the thumb.
       if (expect.separate !== false) {

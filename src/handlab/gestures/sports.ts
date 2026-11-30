@@ -1,5 +1,7 @@
 import { Quaternion } from 'three'
-import { armFrame, limb, setArm, setLeg, turn } from '../../motion/anatomy'
+import { armFrame, limb, setArm, turn } from '../../motion/anatomy'
+import { ANKLE_Y } from '../../motion/joints'
+import { solveLimb, worldRotation } from '../../motion/movementRig'
 import {
   applyAngles,
   clearance,
@@ -15,6 +17,18 @@ import { palmNormal, palmPoint } from '../../motion/hands/shapes'
 import type { Gesture } from '../types'
 import { clamp01, ease, handNotes, lerp, placeHand, V } from './kit'
 
+/**
+ * Finger pitch at the push (unit vector components, down and forward). Steeper than this the pads
+ * cannot stay on a 24 cm ball and the knuckles bend back, which `check:handlab` rejects.
+ */
+const PY = 0.78
+const PZ = 0.62
+/** Extra wrist height over the ball while it is pushed, so the palm heel stays clear of it. */
+const PX = 0.03
+/** Wrist height at the bounce: the hand does not follow the ball to the floor, the elbow stays bent. */
+const WRIST_AT_BOUNCE = 0.7
+/** Ball speed off the fingers (m/s), slow enough to see and fast enough to clear the pads in 20 ms. */
+const BALL_SPEED = 4
 const BBALL_R = 0.12 // Size-7 basketball radius (24 cm diameter)
 const CRICKET_R = 0.036 // Standard cricket ball radius (7.2 cm diameter)
 
@@ -33,10 +47,17 @@ export const sports: Gesture[] = [
     ],
     build({ r, side, t }) {
       // Athletic dribble stance so shoulder sits near y=1.15 m and feet remain planted on y=0.
-      r.root.position.set(0, 0.78, -0.04)
-      r.bones[0].quaternion.copy(turn(V(1, 0, 0), 16))
-      setLeg(r, 1, [34, 8, 38, 0, 0, 0])
-      setLeg(r, -1, [34, 8, 38, 0, 0, 0])
+      r.root.position.set(0, 0.82, -0.04)
+      r.bones[0].quaternion.copy(turn(V(1, 0, 0), 32))
+      r.root.updateMatrixWorld(true)
+      // The pelvis tips 16 degrees, which pitches the legs' own frames with it. Plant each ankle on
+      // its floor mark and set the foot flat in the world, so the heel stays down and the knee bends
+      // as far as the stance needs.
+      for (const i of [12, 15]) {
+        const s = i === 12 ? 1 : -1
+        solveLimb(r, i, i + 1, i + 2, V(s * 0.11, ANKLE_Y, 0.04), V(s * 0.12, 0.45, 0.6))
+        worldRotation(r.bones[i + 2], new Quaternion())
+      }
       r.root.updateMatrixWorld(true)
 
       const ballX = side * 0.25
@@ -47,38 +68,31 @@ export const sports: Gesture[] = [
       let wristZ: number
       let fingerDir: ReturnType<typeof V>
       let normalDir: ReturnType<typeof V>
-      let fingerClose = 1
       if (t < 0.22) {
         const u = ease(t / 0.22)
         ballY = lerp(0.68, 0.52, u)
-        wristY = ballY + BBALL_R + lerp(0.072, 0.084, u)
+        wristY = ballY + BBALL_R + lerp(0.072, 0.084 + PX, u)
         wristZ = ballZ - lerp(0.06, 0.045, u)
         // Transition from wrist slightly extended (palm down, fingers forward) into wrist flexion
         // (fingers pitching down toward ball, palm facing down-and-back).
-        fingerDir = V(side * 0.06, lerp(-0.18, -0.78, u), lerp(1, 0.62, u)).normalize()
+        fingerDir = V(side * 0.06, lerp(-0.18, -PY, u), lerp(1, PZ, u)).normalize()
         normalDir = V(0, lerp(-1, -0.68, u), lerp(0.12, -0.72, u)).normalize()
       } else if (t < 0.45) {
         const u = (t - 0.22) / (0.45 - 0.22)
         const s = 0.28 * u + 0.72 * u * u
         ballY = lerp(0.52, BBALL_R, s)
-        wristY = lerp(0.52 + BBALL_R + 0.084, 0.65, ease(u))
+        wristY = lerp(0.52 + BBALL_R + 0.084 + PX, WRIST_AT_BOUNCE, ease(u))
         wristZ = ballZ - 0.045
-        fingerDir = V(
-          side * 0.06,
-          lerp(-0.78, -0.88, ease(u)),
-          lerp(0.62, 0.45, ease(u)),
-        ).normalize()
+        fingerDir = V(side * 0.06, lerp(-PY, -0.92, ease(u)), lerp(PZ, 0.4, ease(u))).normalize()
         normalDir = V(0, lerp(-0.68, -0.55, ease(u)), lerp(-0.72, -0.82, ease(u))).normalize()
-        fingerClose = 1 - ease(u)
       } else if (t < 0.7) {
         const u = (t - 0.45) / (0.7 - 0.45)
         const s = 1 - (1 - u) * (1 - u)
         ballY = lerp(BBALL_R, 0.64, s)
-        wristY = lerp(0.65, 0.64 + BBALL_R + 0.072, ease(u))
+        wristY = lerp(WRIST_AT_BOUNCE, 0.64 + BBALL_R + 0.072, ease(u))
         wristZ = ballZ - lerp(0.045, 0.06, ease(u))
         fingerDir = V(side * 0.06, lerp(-0.88, -0.18, ease(u)), lerp(0.45, 1, ease(u))).normalize()
         normalDir = V(0, lerp(-0.55, -1, ease(u)), lerp(-0.82, 0.12, ease(u))).normalize()
-        fingerClose = ease(Math.max(0, (u - 0.45) / 0.55))
       } else {
         const u = ease((t - 0.7) / 0.15)
         ballY = lerp(0.64, 0.68, u)
@@ -86,7 +100,6 @@ export const sports: Gesture[] = [
         wristZ = ballZ - 0.06
         fingerDir = V(side * 0.06, -0.18, 1).normalize()
         normalDir = V(0, -1, 0.12).normalize()
-        fingerClose = 1
       }
 
       const ballCentre = V(ballX, ballY, ballZ)
@@ -102,20 +115,39 @@ export const sports: Gesture[] = [
       )
       r.root.updateMatrixWorld(true)
 
-      // Start fingers open so `closeFingers` settles cleanly onto the upper hemisphere without burying.
+      // A hand that has let go of the ball is a relaxed spread hand, not a claw frozen where it
+      // closed. Fingers start open so `closeFingers` settles cleanly onto the upper hemisphere
+      // without burying, and the contact shape is blended out as the ball leaves the palm.
+      const spread: HandAngles = {
+        mcp: [16, 18, 20, 22],
+        pip: [20, 22, 24, 26],
+        dip: [8, 9, 10, 10],
+        fan: [9, 3, -4, -10],
+        thumb: [-16, 20, 0, 6, 4],
+      }
       const a: HandAngles = {
         mcp: [-8, -6, -4, 0],
         pip: [4, 6, 8, 10],
         dip: [2, 3, 4, 4],
-        fan: [11, 3, -5, -13],
+        fan: [6, 0, -2, 0],
         thumb: [8, 34, 14, 14, 16],
       }
       applyAngles(r, side, a)
-
-      if (fingerClose > 0.25) {
+      // In contact until the ball leaves the pads, let go over 0.1 s, take it again on the way up.
+      const hold =
+        t < 0.24
+          ? 1
+          : t < 0.36
+            ? 1 - ease((t - 0.24) / 0.12)
+            : t < 0.56
+              ? 0
+              : t < 0.66
+                ? ease((t - 0.56) / 0.1)
+                : 1
+      if (hold > 0) {
         closeFingers(r, side, a, ballSurface, {
           press: 0.0005,
-          limit: { mcp: 64, pip: 76, dip: 50 },
+          limit: { mcp: 86, pip: 92, dip: 62 },
           coupling: 0.66,
           touch: 'pads',
         })
@@ -128,11 +160,16 @@ export const sports: Gesture[] = [
           point: radialPoint,
           facing: radialPoint.clone().sub(ballCentre).normalize(),
           avoid: ballSurface,
+          avoidMargin: 0.012,
           pad: 1,
           along: 0.65,
           prefer: [10, 34, 16, 16, 18],
         })
       }
+      for (const key of ['mcp', 'pip', 'dip', 'fan'] as const)
+        for (let i = 0; i < 4; i++) a[key][i] = lerp(spread[key][i], a[key][i], hold)
+      for (let k = 0; k < 5; k++) a.thumb[k] = lerp(spread.thumb[k], a.thumb[k], hold ** 3)
+      applyAngles(r, side, a)
 
       const gaps = DIGITS.map(
         (d) =>
@@ -237,13 +274,13 @@ export const sports: Gesture[] = [
                 V(
                   -side * 0.04 * (t - releaseT),
                   -0.35 * (t - releaseT) ** 2 + 0.08 * (t - releaseT),
-                  1.45 * (t - releaseT),
+                  BALL_SPEED * (t - releaseT),
                 ),
               )
 
-      const baseSeam = hq
-        .clone()
-        .multiply(new Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2))
+      // The seam's plane runs between the index and middle fingers, which lie across it one to
+      // each side: its normal is the hand's index-to-little axis.
+      const baseSeam = new Quaternion().setFromUnitVectors(V(0, 1, 0), radial)
       const spinAngle =
         t <= 0.24
           ? 0
@@ -281,7 +318,7 @@ export const sports: Gesture[] = [
           lerp(40, 44, rip) - 16 * follow,
         ],
         // Spread index radially (+12) and middle slightly ulnarly (-4) across the seam.
-        fan: [12 - 4 * rip, -4, -6, -10],
+        fan: [12 - 4 * rip, -6, -6, -10],
         thumb: [16, 26, 16, 16, 16],
       }
       applyAngles(r, side, a)
@@ -290,7 +327,7 @@ export const sports: Gesture[] = [
         const ballSurface = sphere(ballCentre, CRICKET_R)
         closeFingers(r, side, a, ballSurface, {
           press: 0.0005,
-          limit: { mcp: 75, pip: 88, dip: 60 },
+          limit: { mcp: 92, pip: 102, dip: 70 },
           coupling: 0.66,
         })
         const thumbTarget = ballCentre
@@ -301,6 +338,7 @@ export const sports: Gesture[] = [
           point: thumbTarget,
           facing: thumbTarget.clone().sub(ballCentre).normalize(),
           avoid: ballSurface,
+          avoidMargin: 0.012,
           pad: 1,
           along: 0.65,
           prefer: [16, 28, 16, 16, 16],

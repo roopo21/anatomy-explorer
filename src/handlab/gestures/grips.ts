@@ -19,7 +19,7 @@ import { palmPoint } from '../../motion/hands/shapes'
 import { gripPoint, palmPad, worldGrip } from '../../motion/studio/anchors'
 import { onFloor } from '../../studio/choreography/types'
 import type { Gesture } from '../types'
-import { allFoursPose, handNotes, placeHand, sitInChair, V } from './kit'
+import { allFoursPose, handNotes, placeHand, SEAT_TOP, sitInChair, V } from './kit'
 
 /**
  * The solver's thumb capsules follow the rig joints, not the atlas bones, and the atlas thumb bones
@@ -144,7 +144,8 @@ export const grips: Gesture[] = [
       placeThumb(r, side, a, {
         point: goalPt,
         facing: i2.palmar.clone(),
-        avoid: union((p) => handleSurface(p) - THUMB_MARGIN, capsuleSurface(i2)),
+        avoid: union(handleSurface, capsuleSurface(i2)),
+        avoidMargin: THUMB_MARGIN,
         pad: 1,
         along: 0.6,
         prefer: [32, 28, 28, 30, 24],
@@ -192,11 +193,11 @@ export const grips: Gesture[] = [
     moments: [{ t: 0, label: 'Hold' }],
     build({ r, side }) {
       const seat = sitInChair(r)
-      // Seat box: centre [0, 0.375, -0.17], size [0.43, 0.04, 0.38] -> top y=0.395, side x=side*0.215
+      // Seat box: size [0.43, 0.04, 0.38], top at SEAT_TOP, side x=side*0.215
       const edgeX = side * 0.215
-      const seatTopY = 0.395
+      const seatTopY = SEAT_TOP
       const edgeZ = -0.14
-      const seatSurface = roundedBox(V(0, 0.375, -0.17), [0.215, 0.02, 0.19], 0.009)
+      const seatSurface = roundedBox(V(0, SEAT_TOP - 0.02, -0.17), [0.215, 0.02, 0.19], 0.009)
 
       // Hand outside the lateral seat edge: palm faces inward (-side, -0.15, 0), fingers point down
       // beside the cushion before hooking underneath.
@@ -225,6 +226,9 @@ export const grips: Gesture[] = [
         coupling: 0.6,
       })
 
+      // A finger closed onto the seat never bends back past straight.
+      for (const key of ['pip', 'dip'] as const) a[key] = a[key].map((v) => Math.max(0, v)) as never
+      applyAngles(r, side, a)
       // Thumb rests cleanly on top of the seat cushion near the edge.
       placeThumb(r, side, a, {
         point: V(edgeX - side * 0.015, seatTopY + 0.012, edgeZ + 0.035),
