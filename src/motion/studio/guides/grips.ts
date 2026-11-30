@@ -2,7 +2,7 @@ import { scores, type AuthoredId } from '../../../studio/choreography'
 import type { Reach } from '../../../studio/choreography/types'
 import { fixturePoint, markOf } from './contacts'
 import { Quaternion, Vector3 } from 'three'
-import { armFrame, handShape, reachPalm, limb, type Side } from '../../anatomy'
+import { armFrame, handShape, measure, reachPalm, limb, type Side } from '../../anatomy'
 import type { MovementRig } from '../../movementRig'
 import {
   anglesOf,
@@ -65,6 +65,7 @@ function wrapHandle(
       point: goal,
       facing: i2.palmar.clone(),
       avoid: union(surface, capsuleSurface(i2)),
+      avoidMargin: 0.006,
       pad: 1,
       along: 0.65,
       prefer: [28, 34, 24, 28, 20],
@@ -132,17 +133,28 @@ export function fitGuideGrips(r: MovementRig, id: AuthoredId, reaches: (Reach | 
   }
 }
 
-const FLOOR = halfSpace(new Vector3(), new Vector3(0, 1, 0))
-/** A palm this close to the floor, facing it, is bearing weight. */
+/**
+ * The floor the fingers are lowered onto. The rig's fingertip points sit under the pulp, and the
+ * physics check counts a point more than 5 mm below the floor as sunk, so the capsules stop 6 mm
+ * above it, where the soft skin of a loaded pad flattens onto the floor.
+ */
+const FLOOR = halfSpace(new Vector3(0, 0.006, 0), new Vector3(0, 1, 0))
+/** A palm this close to the floor, facing it, is bearing weight; it eases out over the next 3 cm. */
 const PLANTED_HEIGHT = 0.03
+const smooth = (v: number) => {
+  const u = Math.min(1, Math.max(0, v))
+  return u * u * (3 - 2 * u)
+}
 /**
  * A planted palm lets its fingers lie on the floor. The preset `onFloor` hand is straight and
  * parallel, so on a hand whose knuckles arch or whose wrist is tilted some fingers hover and
  * others dig in. The Hand Lab floor-palm solver starts them lifted and lowers each phalanx until it
- * rests on the floor, the way a loaded hand spreads its pads. Hands that are not planted, and
- * grips, are left as the guide authored them.
+ * rests on the floor, the way a loaded hand spreads its pads. The result is blended in by how
+ * planted the palm is, so a hand touching down or lifting off changes shape smoothly. Hands that
+ * are not planted, and grips, are left as the guide authored them.
  */
 export function conformPalmsToFloor(r: MovementRig) {
+  const now = measure(r)
   for (const s of [1, -1] as const) {
     const hand = r.bones[limb(s).hand],
       frame = s === 1 ? limbFrames.left : limbFrames.right
@@ -150,7 +162,14 @@ export function conformPalmsToFloor(r: MovementRig) {
     const down = -new Vector3(...frame.palmSurface).applyQuaternion(
       hand.getWorldQuaternion(new Quaternion()),
     ).y
-    if (pad.y > PLANTED_HEIGHT || down < 0.8) continue
+    const weight = (1 - smooth((pad.y - PLANTED_HEIGHT) / 0.03)) * smooth((down - 0.7) / 0.15)
+    if (weight <= 0) continue
+    // The shape the guide gave the hand, read back from the rig.
+    const key = (s === 1 ? 'L.' : 'R.') as 'L.' | 'R.'
+    const given = anglesOf(handShape(onFloor))
+    const names = ['index', 'middle', 'ring', 'little'] as const
+    for (const joint of ['mcp', 'pip', 'dip'] as const)
+      names.forEach((n, i) => (given[joint][i] = now[key + n + '.' + joint]))
     const a = anglesOf(handShape(onFloor))
     a.mcp = [-24, -24, -24, -24]
     a.pip = [0, 0, 0, 0]
@@ -164,7 +183,11 @@ export function conformPalmsToFloor(r: MovementRig) {
     })
     // Fingers rest on the floor, never pressed back past straight. The scanned bind hands differ a
     // degree or so between sides, so straight keeps the 2 degrees `check:hands` leaves for that.
-    for (const key of ['pip', 'dip'] as const) a[key] = a[key].map((v) => Math.max(2, v)) as never
+    for (const joint of ['mcp', 'pip', 'dip'] as const)
+      for (let i = 0; i < 4; i++) {
+        const floor = joint === 'mcp' ? -30 : 2
+        a[joint][i] = Math.max(floor, given[joint][i] + (a[joint][i] - given[joint][i]) * weight)
+      }
     applyAngles(r, s, a)
   }
 }

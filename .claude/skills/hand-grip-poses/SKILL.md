@@ -35,7 +35,7 @@ Extension is positive at the wrist. Flexion of a finger joint is positive.
 
 | Joint             | Comfortable (aim here) | Enforced by `check:form` (`LIMITS`)      |
 | ----------------- | ---------------------- | ---------------------------------------- |
-| Wrist extension   | 0 to 70                | up to 90                                 |
+| Wrist extension   | 0 to 70 (planted palm: cap 75) | up to 90, the passive end of a stretch |
 | Wrist flexion     | 0 to 75                | up to 88                                 |
 | Radial deviation  | 0 to 15                | up to 22                                 |
 | Ulnar deviation   | 0 to 30                | up to 38                                 |
@@ -61,9 +61,14 @@ above it only at the passive end of a stretch, and say so in the exercise.
 - **Thumb**: opposition brings the pad to the fingers. In a grip it sits on the wrist side of
   the handle; in a fist it sits across the fingers or inside the curl, not behind them.
 - **Wrist budget**: a weight-bearing floor palm with the forearm vertical needs about 85 to
-  90 degrees of wrist extension, which is past comfort. Real people lean the forearm forward
-  (hands slightly ahead of the shoulders), which needs the trunk lower. That is a body-pose
-  fix, not a hand fix. Never solve it by bending the hand backwards.
+  90 degrees of wrist extension, which is past comfort. `check:hands` fails any planted palm
+  (palm pad within 3 cm of the floor, facing it) above **75 degrees** (`PLANTED_WRIST_MAX`);
+  aim for 60 to 70. Get there by leaning the forearm forward about 20 degrees (hands ahead of
+  the shoulders: `fixturePoint` marks for `floor` per posture) and by turning the fingers out a
+  little, never by bending the hand backwards. The numbers: active extension 70 (AAOS), passive
+  85 to 95 (Kapandji), everyday 30 (Hume 1990). The 85 to 90 range is the passive end of a
+  stretch (`prayer-stretch`, `all-fours-wrist-flexor`), listed in `PLANTED_WRIST_EXEMPT`, never
+  a standing or weight-bearing pose. The `hand-lab` skill uses the same cap.
 
 ## Grip types: pick one per contact
 
@@ -91,6 +96,10 @@ Rules for any grip:
 ## Floor and surface contact
 
 - The palm pad (`palmPad`) lies within 25 mm of the surface and not more than 4 mm into it.
+- Fingers lie on the floor, not hover over it: `conformPalmsToFloor` (`src/motion/studio/guides/grips.ts`)
+  runs on every planted palm after the pose is solved and lowers each phalanx onto the floor with
+  the Hand Lab solver. Do not author finger angles to touch the floor.
+- A grip's thumb is measured too (`check:hands`): at most 6 mm into the shaft and 30 mm off it.
 - Palm normal faces the surface within about 32 degrees (`check:hands` requires cos >= 0.85).
 - Fingers spread a little (2 to 6 degrees) and straight; fingertips do not dig into the floor
   (`lowestHandBone` clears them).
@@ -132,6 +141,7 @@ Never use a negative finger angle to show "fingers back" in a nerve glide.
    ```bash
    npm run check:hands          # finger and wrist limits, grip contact, floor palms (189 guides)
    npm run check:form           # 75 joint angles on every guide
+   npm run check:handlab        # the 13 Hand Lab gestures on the skinned atlas hand bones (about 20 s)
    npm run check:studio:geometry
    ```
 3. Look at the hand. Render close-up stills (stills only, never video):
@@ -145,7 +155,7 @@ Never use a negative finger angle to show "fingers back" in a nerve glide.
 
 ## Checklist
 
-- [ ] No wrist past the table limits; only weight-bearing palms and passive stretch ends go above 75.
+- [ ] No wrist past the table limits; a planted palm stays at or below 75; only the passive end of a stretch goes above.
 - [ ] No finger joint bent backwards; no spread greater than about 10 degrees.
 - [ ] Resting fingers use the cascade, not parallel straight sticks or a tight claw.
 - [ ] Thumb is in a sensible place: opposed in a grip, across or inside a fist, beside the

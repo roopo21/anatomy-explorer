@@ -33,11 +33,11 @@ export function fixturePoint(id: AuthoredId, mark: Mark, s: number) {
           : posture === 'pigeon'
             ? 0.62
             : id === 'downward-dog'
-              ? 0.61
+              ? 0.58
               : posture === 'allFours'
                 ? 0.72
                 : posture === 'split'
-                  ? 0.62
+                  ? 0.55
                   : 0.49,
       )
     case 'seat':

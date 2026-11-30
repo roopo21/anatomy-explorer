@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { CylinderGeometry, Line3, Mesh, type Object3D, Quaternion, Vector3 } from 'three'
 import { limitFor, measure } from '../src/motion/anatomy'
+import { SKIN_RADIUS } from '../src/motion/hands/fit'
 import { digitTips } from '../src/motion/distalJoints'
 import { indexOfJoint, local, type Joint } from '../src/motion/joints'
 import { createMovementRig } from '../src/motion/movementRig'
@@ -24,7 +25,15 @@ const PLANTED_WRIST_MAX = 75
 /** Palm pad this close to the floor with the palm facing down counts as planted. */
 const PLANTED_PALM_HEIGHT = 0.03
 /** Exercises whose point is the wrist's passive end, or that wait on a body-pose fix. */
-const PLANTED_WRIST_EXEMPT = new Set<string>(['all-fours-wrist-flexor', 'inchworm'])
+const PLANTED_WRIST_EXEMPT = new Set<string>([
+  // The passive end of a wrist stretch.
+  'all-fours-wrist-flexor',
+  // Body pose: the shoulders pass over the planted hands (see the report on PR #13).
+  'inchworm',
+  // Body pose: with the trunk this high the hand can lean 0.55 m ahead and still reach (the physics
+  // `reach` limit), which leaves the wrist at 80; leaning further loses the floor by 33 mm.
+  'lunge-with-rotation',
+])
 const exempt = new Map<string, number>()
 // Measure the props actually rendered, independently of the pose solver's target and angles.
 const rig = createMovementRig(),
@@ -55,6 +64,28 @@ function clearance(side: Side, digit: (typeof digits)[number], shaft: Line3, rad
   }
   return best
 }
+/** The thumb's gap to a shaft: its two phalanges and tip against the skin radii the solver uses. */
+function thumbClearance(side: Side, shaft: Line3, radius: number) {
+  const end = indexOfJoint[(side + 'Thumb2') as Joint]
+  const tip = digitTips[(side + 'Thumb') as keyof typeof digitTips]
+  const points = [
+    at(side + 'Thumb1'),
+    at(side + 'Thumb2'),
+    rig.bones[end].localToWorld(local(end, tip[0], tip[1], tip[2])),
+  ]
+  let best = Infinity
+  for (let k = 0; k < 2; k++)
+    for (let j = 0; j <= 12; j++) {
+      const p = points[k].clone().lerp(points[k + 1], j / 12)
+      best = Math.min(
+        best,
+        shaft.closestPointToPoint(p, true, new Vector3()).distanceTo(p) -
+          SKIN_RADIUS.Thumb[k] -
+          radius,
+      )
+    }
+  return best
+}
 function shaftFor(mesh: Mesh) {
   assert(mesh.geometry instanceof CylinderGeometry)
   const { height, radiusTop } = mesh.geometry.parameters
@@ -79,6 +110,9 @@ function bandEnd(mesh: Mesh, first: boolean) {
     radius: 0.004,
   }
 }
+/** Thumb skin may press into a shaft this far (mm, pad compression), and may rest this far off it. */
+const THUMB_SINK = -6
+const THUMB_REACH = 30
 let poses = 0,
   grasps = 0
 const ids = (Object.keys(clips) as ClipId[]).filter((id) => clips[id].guide)
@@ -162,6 +196,19 @@ for (const id of ids) {
         const gaps = digits.map((d) => clearance(side, d, line, radius) * 1000)
         if (gaps.some((mm) => mm < -4 || mm > 6))
           report(side + ' grip', gaps.map((v) => v.toFixed(1)).join(', ') + ' mm (index to little)')
+        // The thumb opposes the fingers on the wrist side of a handle: it touches or stands just clear,
+        // and never sinks into it.
+        const thumb = thumbClearance(side, line, radius) * 1000
+        if (thumb < THUMB_SINK || thumb > THUMB_REACH)
+          report(
+            side + ' thumb',
+            thumb.toFixed(1) +
+              ' mm from the shaft (sink -' +
+              -THUMB_SINK +
+              ', reach ' +
+              THUMB_REACH +
+              ')',
+          )
         grasps++
       }
     }
