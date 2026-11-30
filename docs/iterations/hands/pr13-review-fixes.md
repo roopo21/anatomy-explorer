@@ -18,3 +18,18 @@ Date: 2026-11-30. Before is `233f51f` (the heads both reviewers saw), after is t
 | Fist                                         | index and middle tips 8 mm into the palm bones                                                                          | clear                                                                          | `fist/`                   |
 | Chair seat                                   | feet 58 mm under the floor, shadow acne                                                                                 | 45 cm seat, feet flat, no acne                                                 | `chair-edge/`             |
 | Towel behind back                            | towel sunk into the lumbar muscle                                                                                       | rests 2.5 cm behind the spine                                                  | `towel-behind-back/`      |
+
+## Checks on the final head
+
+`npm run build`, `check:hands` (189 guides, 9,129 poses, 2,506 grasps with the thumb, 110 planted palms), `check:handlab` (13 gestures, 538 poses on the skinned bones, now inside `npm run check`), `check:form` (53,923 poses), `check:studio`, `studio-surfaces`, `check:studio:geometry` (0 floor failures, deepest 3.17 mm) and `check:physics` (124 fail, 0 new; two known entries fixed and removed: cat-cow `joint-accel`, pigeon `point-accel`) pass. `npm run format:check` passes.
+
+## Not fixed, and why
+
+- **Four guides still hover** (`seated-reverse-reach` 42 mm, `seated-rotation` 148 mm, `heel-sit-lean-back` 243 mm, `inchworm` 58 mm). The arm is already at its length or the shoulders are in the wrong place; the exact body change for each is in `docs/plans/hand-floor-palms.md`. Reverse reach improved from 69 mm and from 85 to 60 degrees of wrist extension by turning the fingers out. `lunge-with-rotation` and `inchworm` are exempt from the 75 degree wrist cap for the same body-pose reason, written next to the exemption.
+- **Dribble wrist flexion of -20 to -30 at the push.** Pitching the fingers steeper lifts the knuckles off a 24 cm ball (MCP -25, bent back) and `check:handlab` rejects it. The wrist is at +3 at the push and +8 at the bounce, the elbow at 57 and 24.
+- **`refitCarriedShaft` thumb between beats.** Solving the thumb on every sampled frame made the thumb jump (`check:studio` discontinuity at `rightThumb2`, 0.82 s in passive-external-rotation), so the thumb is still solved at the beats only. The thumb is now measured on every frame of every grip by `check:hands` (6 mm into the shaft, 30 mm off) and passes. A warm-started interpolation of the solved thumb is the real fix.
+- **Passive-external-rotation stick against the abdomen.** I looked at Overhead and Side at 0 and 1.7 s and saw no penetration at that resolution; no change made.
+- **Off-spin body stays upright.** Hand Lab holds the body fixed on purpose (arm and hand bench).
+- **Ulnar deviation at the solver's 33 degree end** in several guides, and 31 in pigeon after the lean. Inside `LIMITS` (38), past the comfortable 30; needs the elbow swivel in `reachArm`.
+- **Chair-edge little finger** may press 1.5 mm further (window -5.0 instead of -3.5) than other fingers: the 9 mm rounded edge on a thin pulp. A tolerance on my own tissue estimate, written in the check.
+- **No source gives a safe loaded wrist angle.** 75 is the active range (70, AAOS) plus a few degrees, stated as a design rule in both skills.
