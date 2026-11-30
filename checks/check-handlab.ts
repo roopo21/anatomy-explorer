@@ -282,7 +282,7 @@ const EXPECT: Record<string, Expect> = {
     cascade: 'flexed',
     rules: (_m, _b, c) => {
       const up = axisOf(c.list, 'thumb').angleTo(new Vector3(0, 1, 0)) * 57.3
-      return up > 40 ? ['thumb ' + up.toFixed(0) + ' degrees off straight up'] : []
+      return up > 25 ? ['thumb ' + up.toFixed(0) + ' degrees off straight up'] : []
     },
   },
   'thumbs-down': {
@@ -290,7 +290,7 @@ const EXPECT: Record<string, Expect> = {
     cascade: 'flexed',
     rules: (_m, _b, c) => {
       const dn = axisOf(c.list, 'thumb').angleTo(new Vector3(0, -1, 0)) * 57.3
-      return dn > 40 ? ['thumb ' + dn.toFixed(0) + ' degrees off straight down'] : []
+      return dn > 25 ? ['thumb ' + dn.toFixed(0) + ' degrees off straight down'] : []
     },
   },
   pointing: {
@@ -321,8 +321,15 @@ const EXPECT: Record<string, Expect> = {
         out = pinchGap(c, 3)
       // A precision pinch tucks the free fingers; flat parallel fingers read as a relaxed hand.
       for (const d of ['middle', 'ring', 'little'])
-        if (m[k + d + '.mcp'] < 40)
-          out.push(d + ' not tucked (MCP ' + m[k + d + '.mcp'].toFixed(0) + ')')
+        if (m[k + d + '.mcp'] < 50 || m[k + d + '.pip'] < 60)
+          out.push(
+            d +
+              ' not tucked (MCP ' +
+              m[k + d + '.mcp'].toFixed(0) +
+              ', PIP ' +
+              m[k + d + '.pip'].toFixed(0) +
+              ')',
+          )
       return out
     },
   },

@@ -370,7 +370,7 @@ export const sports: Gesture[] = [
             quaternion: ballQ,
           },
         ],
-        focus: t <= releaseT ? ballCentre : heldCentre.clone().lerp(ballCentre, 0.45),
+        focus: t <= releaseT ? ballCentre : heldCentre.clone().lerp(ballCentre, 0.06),
         span: t <= releaseT ? 0.11 : 0.2,
         notes: handNotes(r, side, {
           idxMidGapMm: gaps.join(','),

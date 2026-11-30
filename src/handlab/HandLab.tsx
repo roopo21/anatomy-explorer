@@ -144,7 +144,10 @@ class PropLayer {
               : { color: spec.color, roughness: 0.7 },
           ),
         )
-        m.castShadow = m.receiveShadow = true
+        // A large flat box receiving its own shadow shows acne even with a normal bias, so it
+        // casts a shadow on the floor and the hand but does not receive one itself.
+        m.castShadow = true
+        m.receiveShadow = spec.kind !== 'box'
         this.meshes.set(spec.name, m)
         this.root.add(m)
       }

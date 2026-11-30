@@ -63,7 +63,7 @@ export const signs: Gesture[] = [
   sign(
     'fist',
     'Fist',
-    'All four fingers fold onto the palm in the cascade: MCP 80 to 92, PIP 100 to 105, DIP about 60, the little finger most. The fingertips press the palm and the thumb lies across the middle phalanges of the index and middle fingers. Wrist about 15 extension and slight ulnar deviation so the flexors can grip; forearm neutral.',
+    'All four fingers fold onto the palm in the cascade: MCP 79 to 94, PIP 91 to 108, DIP 55 to 70, the little finger most (the index and middle stop a little short of a full fist so their tips rest on the palm pad rather than inside the thumb base). The fingertips press the palm and the thumb lies across the middle phalanges of the index and middle fingers. Wrist about 15 extension and slight ulnar deviation so the flexors can grip; forearm neutral.',
     (r, s) => {
       raised(r, s, { fingers: V(0, 0.1, 1), normal: V(-s, 0.1, 0) })
       fist(r, s, 'across')
@@ -82,10 +82,10 @@ export const signs: Gesture[] = [
   sign(
     'thumbs-down',
     'Thumbs down',
-    'The same closed fist with the thumb extended radially, but the forearm is fully pronated (~165 deg) and the humerus rotated inward (~-85 deg) so the thumb points straight down under gravity without exceeding wrist limits. The fist stays tight.',
+    'The same closed fist with the thumb extended radially, the forearm fully pronated (~165 deg), the humerus rotated inward (~-85 deg) and the wrist flexed about 20 degrees, so the thumb points within 25 degrees of straight down under gravity without exceeding wrist limits. The fist stays tight.',
     (r, s) => {
       // Forearm pronated and humerus turned inward so the radial side points down.
-      setArm(r, s, [50, 42, 62, 165, 5, -85, -5])
+      setArm(r, s, [50, 42, 62, 165, -20, -85, -5])
       r.root.updateMatrixWorld(true)
       fist(r, s, 'down')
     },

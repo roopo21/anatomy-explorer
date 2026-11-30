@@ -197,10 +197,10 @@ export function okSign(r: MovementRig, s: Side): HandAngles {
 
 export function pinch(r: MovementRig, s: Side): HandAngles {
   const a: HandAngles = {
-    mcp: [34, 48, 58, 66],
-    pip: [42, 58, 66, 70],
-    dip: [24, 32, 36, 38],
-    fan: [2, 0, -2, -4],
+    mcp: [34, 54, 64, 72],
+    pip: [42, 68, 78, 82],
+    dip: [24, 36, 40, 42],
+    fan: [5, 0, -2, -4],
     thumb: [26, 36, 26, 20, 28],
   }
   padToPad(r, s, a, 0)
