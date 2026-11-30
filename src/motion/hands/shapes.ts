@@ -80,6 +80,12 @@ function thumbOver(r: MovementRig, s: Side, finger: number) {
   }
 }
 
+/**
+ * Thumb joint bounds for a thumb laid across a fist. These are tuned, not derived: without them the
+ * solver reaches the pad point with the thumb bridged out in the air. Each bound sits inside the
+ * active ranges in `HAND_RANGES`; `check:handlab` (thumb tip within 18 mm of a finger bone, thumb
+ * no more than 8 mm off the fingers) is what keeps them honest.
+ */
 const FIST_THUMB_LIMITS: [number, number][] = [
   [20, 48],
   [6, 36],
@@ -141,6 +147,11 @@ export function pointing(r: MovementRig, s: Side): HandAngles {
   return a
 }
 
+/**
+ * Thumb bounds for a pad-to-pad pinch. Tuned, inside the active ranges: the floors on MCP (16) and
+ * IP (14 to 18) stop the solver choosing a straight, stiff thumb that reaches the same point.
+ * `check:handlab` measures the resulting pad gap on the bones.
+ */
 const PAD_PINCH_LIMITS: [number, number][] = [
   HAND_RANGES.thumbCmcFlex.active as [number, number],
   [16, 60],
