@@ -7,7 +7,7 @@ import { ANKLE_Y } from '../../joints'
 import { flatPalmOrientation, palmOrientation } from '../handOrientation'
 import { lowestHand } from './ground'
 import { palmPad } from '../anchors'
-import { placeHand } from './contacts'
+import { fixturePoint, placeHand } from './contacts'
 const rad = Math.PI / 180,
   V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z),
   X = V(1, 0, 0)
@@ -257,12 +257,20 @@ export function floorHands(r: MovementRig, id: AuthoredId, p: Pose) {
   if (id === 'frog' || id === 'sphinx') return
   const { posture } = scores[id]
   if (id === 'downward-dog') {
-    placeHand(r, id, ['floor', 0.005, -0.007, 0.09], 1)
-    placeHand(r, id, ['floor', -0.005, -0.007, 0.09], -1)
+    placeHand(r, id, ['floor', 0.005, -0.007, 0], 1)
+    placeHand(r, id, ['floor', -0.005, -0.007, 0], -1)
   } else if ((id === 'childs-pose' && p.pelvis) || id === 'puppy-pose') {
     const goal = (s: number) => {
       const hand = at(r, s === 1 ? 8 : 11)
-      return ['floor', hand.x - s * 0.2, -0.006, hand.z + 0.06 - 0.49] as const
+      // `fixturePoint` is where a bare 'floor' mark lands; the offset moves it onto the hand,
+      // 6 cm ahead of it (12 in the puppy pose, which walks the palms further out).
+      const ahead = id === 'puppy-pose' ? 0.12 : 0.06
+      return [
+        'floor',
+        hand.x - s * 0.2,
+        -0.006,
+        hand.z + ahead - fixturePoint(id, 'floor', s).z,
+      ] as const
     }
     placeHand(r, id, goal(1), 1)
     placeHand(r, id, goal(-1), -1)
