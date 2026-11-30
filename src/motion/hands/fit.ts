@@ -4,7 +4,7 @@
  * brings the thumb pad to a goal. Shared by the Hand Lab and Motion Lab grips.
  */
 import { Quaternion, Vector3 } from 'three'
-import { bindFlexion, clamp, limb, prefixOf, setHand, turn, vec, type Side } from '../anatomy'
+import { clamp, limb, prefixOf, setHand, vec, type Side } from '../anatomy'
 import type { HandShape } from '../anatomy'
 import { digitAxes, digitTips } from '../distalJoints'
 import { indexOfJoint, pivot, type Joint } from '../joints'
@@ -281,8 +281,6 @@ export function closeFingers(
     }
     applyAngles(r, s, a)
   }
-  void bindFlexion
-  void turn
 }
 
 export interface ThumbGoal {
@@ -292,6 +290,8 @@ export interface ThumbGoal {
   facing?: Vector3
   /** Surface the thumb must stay outside of. */
   avoid?: Surface
+  /** Which thumb capsules `avoid` applies to (default both); 1 is the distal phalanx. */
+  avoidCaps?: number[]
   /** Capsule index on the thumb to use as the pad: 1 = distal phalanx. */
   pad?: number
   /** Point along the pad capsule (0..1, default 0.55). */
@@ -318,7 +318,9 @@ export function placeThumb(r: MovementRig, s: Side, a: HandAngles, goal: ThumbGo
     const p = padPoint(pad, goal.along ?? 0.55)
     let c = p.distanceToSquared(goal.point) * 1e4
     if (goal.facing) c += (1 + pad.palmar.dot(goal.facing)) ** 2 * 3
-    if (goal.avoid) for (const cap of caps) c += Math.max(0, -clearance(cap, goal.avoid)) ** 2 * 2e4
+    if (goal.avoid)
+      for (const k of goal.avoidCaps ?? [0, 1])
+        c += Math.max(0, -clearance(caps[k], goal.avoid)) ** 2 * 2e4
     if (goal.prefer)
       for (let k = 0; k < 5; k++) c += ((a.thumb[k] - goal.prefer[k]) / 90) ** 2 * 0.5
     return c
