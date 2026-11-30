@@ -95,7 +95,7 @@ function alignShaft(r: MovementRig) {
 }
 
 /** The final shaft passes through both hands even between the authored beats. */
-export function refitCarriedShaft(r: MovementRig, id: AuthoredId, thumb = true) {
+export function refitCarriedShaft(r: MovementRig, id: AuthoredId, thumb = false) {
   const gear = scores[id].gear
   if (!gear?.includes('stick') && !gear?.includes('towel')) return
   const axis = worldGrip(r, 1).sub(worldGrip(r, -1)).normalize()
