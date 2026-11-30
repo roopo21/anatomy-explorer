@@ -26,15 +26,15 @@ export const grips: Gesture[] = [
     id: 'palm-floor',
     name: 'Open palm flat on floor (weight-bearing)',
     group: 'grip',
-    form: 'All-fours tabletop weight-bearing posture: knees and shins rest on the floor, trunk near horizontal, shoulder positioned slightly behind the wrist so the forearm leans forward (~10 deg), keeping wrist extension ~78–83 deg within passive tolerance. The heel of the palm and all finger pads contact y = 0 cleanly with no hovering or sinking; fingers spread gently (~10 deg total); thumb stays level in the plane of the palm.',
+    form: 'All-fours weight-bearing posture, the same body and floor mark as the Motion Lab floor palms: knees and shins on the floor, trunk near horizontal, the hand planted about 19 cm ahead of the shoulder so the forearm leans about 20 degrees from upright and the elbow stays soft (about 14 degrees). That keeps wrist extension near 65, inside the 75 degree cap for a loaded wrist (active range 70, passive about 85: Kapandji, AAOS) instead of the 86 an upright forearm over a flat palm needs. The heel of the palm and every finger pad touch y = 0 within a few millimetres; fingers spread gently and the thumb lies in the palm plane.',
     duration: 1,
     moments: [{ t: 0, label: 'Plant' }],
     build({ r, side }) {
-      allFoursPose(r, 0.52)
-      // Place palm flat on y = 0 ahead of the shoulder (z = 0.49) so the elbow is nearly straight
-      // (~10-15 deg) and wrist radial deviation stays comfortable.
-      const targetPalm = V(side * 0.17, 0.001, 0.49)
-      const fingersDir = V(side * 0.15, 0, 1)
+      allFoursPose(r, 0.5, 0.06)
+      // The palm lies ahead of the shoulder so the forearm leans about 20 degrees from upright
+      // and the wrist extends about 65, not 86: the same lean the Motion Lab floor marks use.
+      const targetPalm = V(side * 0.2, 0.009, 0.72)
+      const fingersDir = V(side * 0.0, 0, 1)
       placeHand(r, side, targetPalm, fingersDir, V(0, -1, 0), V(side * 0.22, 0.25, 0.15), true)
       const q = r.bones[limb(side).hand].getWorldQuaternion(new Quaternion())
       const wrist = targetPalm.clone().sub(palmPad(side).applyQuaternion(q))
@@ -44,8 +44,21 @@ export const grips: Gesture[] = [
       const a = anglesOf(handShape(onFloor))
       applyAngles(r, side, a)
 
-      // Measure lowest skin point and palm height above floor y = 0.
+      // The floor is a surface the fingers conform to: start them lifted and let each phalanx
+      // come down until it rests on it, so no finger hovers on the palm's arch.
       const floor = halfSpace(V(0, 0, 0), V(0, 1, 0))
+      a.mcp = [-24, -24, -24, -24]
+      a.pip = [0, 0, 0, 0]
+      a.dip = [0, 0, 0, 0]
+      applyAngles(r, side, a)
+      closeFingers(r, side, a, floor, {
+        press: 0.0005,
+        limit: { mcp: 30, pip: 25, dip: 20 },
+        coupling: 0,
+        touch: 'pads',
+      })
+
+      // Measure lowest skin point and palm height above floor y = 0.
       const minClearMm =
         Math.min(
           ...DIGITS.flatMap((d) => fingerCapsules(r, side, d).map((c) => clearance(c, floor))),

@@ -70,8 +70,8 @@ export function sitInChair(r: MovementRig): PropSpec {
 }
 
 /** Put the skeleton in an all-fours posture with knees and shins resting on the floor (y=0). */
-export function allFoursPose(r: MovementRig, rootY = 0.445) {
-  r.root.position.set(0, rootY, 0)
+export function allFoursPose(r: MovementRig, rootY = 0.445, rootZ = 0) {
+  r.root.position.set(0, rootY, rootZ)
   r.bones[0].quaternion.copy(turn(new Vector3(1, 0, 0), 79))
   setLeg(r, 1, [88, 2, 90, 25])
   setLeg(r, -1, [88, 2, 90, 25])
