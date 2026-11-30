@@ -7,7 +7,7 @@ import { grip, loopGrip } from '../../../studio/choreography/types'
 import type { Aim, Mark, Pose, Point, Reach } from '../../../studio/choreography/types'
 import { contactBone, contactPoints, contactShape, markOf, placeHand } from './contacts'
 import { crossedAnkle, pinch, equipmentPose, inchworm } from './precision'
-import { fitGuideGrips, refitCarriedShaft } from './grips'
+import { conformPalmsToFloor, fitGuideGrips, refitCarriedShaft } from './grips'
 import { cycleAt } from './cycles'
 import { groundGuide, lowestHandBone, lowestLegPoint, sitsOnFloor } from './ground'
 import {
@@ -424,6 +424,7 @@ export function sampleGuide(r: MovementRig, id: AuthoredId, at: number, side: Si
   articulate(r, true)
   clearFloorFeet(r, id)
   refitCarriedShaft(r, id)
+  conformPalmsToFloor(r)
   if (side === 'right' && !scores[id].both) {
     // Reflect the authored performance once. The tiny bilateral differences in the scanned
     // bind anatomy remain visible. Contact solves and phase timing stay on the same branch.

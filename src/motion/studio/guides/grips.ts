@@ -2,19 +2,23 @@ import { scores, type AuthoredId } from '../../../studio/choreography'
 import type { Reach } from '../../../studio/choreography/types'
 import { fixturePoint, markOf } from './contacts'
 import { Quaternion, Vector3 } from 'three'
-import { armFrame, reachPalm, limb, type Side } from '../../anatomy'
+import { armFrame, handShape, reachPalm, limb, type Side } from '../../anatomy'
 import type { MovementRig } from '../../movementRig'
 import {
+  anglesOf,
   applyAngles,
   capsuleSurface,
   closeFingers,
   cylinder,
   fingerCapsules,
+  halfSpace,
   placeThumb,
   union,
   type HandAngles,
 } from '../../hands/fit'
-import { gripPoint, worldGrip } from '../anchors'
+import { gripPoint, palmPad, worldGrip } from '../anchors'
+import { limbFrames } from '../../limbFrames'
+import { onFloor } from '../../../studio/choreography/types'
 
 /**
  * Close each phalanx onto a cylindrical handle using the shared Hand Lab closure and thumb
@@ -90,7 +94,7 @@ function alignShaft(r: MovementRig) {
 }
 
 /** The final shaft passes through both hands even between the authored beats. */
-export function refitCarriedShaft(r: MovementRig, id: AuthoredId, thumb = false) {
+export function refitCarriedShaft(r: MovementRig, id: AuthoredId, thumb = true) {
   const gear = scores[id].gear
   if (!gear?.includes('stick') && !gear?.includes('towel')) return
   const axis = worldGrip(r, 1).sub(worldGrip(r, -1)).normalize()
@@ -125,5 +129,42 @@ export function fitGuideGrips(r: MovementRig, id: AuthoredId, reaches: (Reach | 
       const axis = worldGrip(r, s, 0.02, hook).sub(center).normalize()
       wrapHandle(r, s, center, axis, hook ? 0.004 : 0.012)
     }
+  }
+}
+
+const FLOOR = halfSpace(new Vector3(), new Vector3(0, 1, 0))
+/** A palm this close to the floor, facing it, is bearing weight. */
+const PLANTED_HEIGHT = 0.03
+/**
+ * A planted palm lets its fingers lie on the floor. The preset `onFloor` hand is straight and
+ * parallel, so on a hand whose knuckles arch or whose wrist is tilted some fingers hover and
+ * others dig in. The Hand Lab floor-palm solver starts them lifted and lowers each phalanx until it
+ * rests on the floor, the way a loaded hand spreads its pads. Hands that are not planted, and
+ * grips, are left as the guide authored them.
+ */
+export function conformPalmsToFloor(r: MovementRig) {
+  for (const s of [1, -1] as const) {
+    const hand = r.bones[limb(s).hand],
+      frame = s === 1 ? limbFrames.left : limbFrames.right
+    const pad = hand.localToWorld(palmPad(s))
+    const down = -new Vector3(...frame.palmSurface).applyQuaternion(
+      hand.getWorldQuaternion(new Quaternion()),
+    ).y
+    if (pad.y > PLANTED_HEIGHT || down < 0.8) continue
+    const a = anglesOf(handShape(onFloor))
+    a.mcp = [-24, -24, -24, -24]
+    a.pip = [0, 0, 0, 0]
+    a.dip = [0, 0, 0, 0]
+    applyAngles(r, s, a)
+    closeFingers(r, s, a, FLOOR, {
+      press: 0.0005,
+      limit: { mcp: 30, pip: 25, dip: 20 },
+      coupling: 0,
+      touch: 'pads',
+    })
+    // Fingers rest on the floor, never pressed back past straight. The scanned bind hands differ a
+    // degree or so between sides, so straight keeps the 2 degrees `check:hands` leaves for that.
+    for (const key of ['pip', 'dip'] as const) a[key] = a[key].map((v) => Math.max(2, v)) as never
+    applyAngles(r, s, a)
   }
 }

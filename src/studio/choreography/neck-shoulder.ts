@@ -244,13 +244,14 @@ export const neckShoulder = {
       spine: [-22, 0, 0],
       ga: ['floor', 0.03, 0, -0.69],
       gb: ['floor', -0.03, 0, -0.69],
-      // Hands planted behind, fingers pointing away from the body.
+      // Hands planted behind with the fingers turned out. Fingers straight back over a forearm that
+      // comes down from the shoulder need 85 degrees of wrist extension; turned out they need 65.
       ha: [
-        [0.1, 0, -1],
+        [1, 0, -0.3],
         [0, -1, 0],
       ],
       hb: [
-        [-0.1, 0, -1],
+        [-1, 0, -0.3],
         [0, -1, 0],
       ],
       f: open,

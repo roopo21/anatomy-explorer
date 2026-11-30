@@ -13,6 +13,19 @@ import { sampleGuide } from '../src/motion/studio/guides/sampleGuide'
 import { clips, type ClipId, type Side } from '../src/studio/clips'
 import { newProject } from '../src/studio/project'
 
+/**
+ * A palm bearing weight on the floor may not extend the wrist further than this. The active range is
+ * 70 degrees (AAOS); the passive end is 85 to 95 (Kapandji), where a loaded wrist is at the limit of its
+ * capsule and the push-up and plank literature treats it as the position to avoid. 75 is the active
+ * range plus a few degrees for the loaded forearm settling. Leaning the forearm forward is how a
+ * person gets under the cap (`hand-grip-poses`, `hand-lab`).
+ */
+const PLANTED_WRIST_MAX = 75
+/** Palm pad this close to the floor with the palm facing down counts as planted. */
+const PLANTED_PALM_HEIGHT = 0.03
+/** Exercises whose point is the wrist's passive end, or that wait on a body-pose fix. */
+const PLANTED_WRIST_EXEMPT = new Set<string>(['all-fours-wrist-flexor', 'inchworm'])
+const exempt = new Map<string, number>()
 // Measure the props actually rendered, independently of the pose solver's target and angles.
 const rig = createMovementRig(),
   project = newProject()
@@ -98,6 +111,33 @@ for (const id of ids) {
         // Knuckles lift at most about 30 degrees passively; the shared range allows 45.
         if (/\.(?:index|middle|ring|little)\.mcp$/.test(key) && v < -30)
           report(key, 'knuckles bent back ' + v.toFixed(2) + ' degrees')
+      }
+      // A palm on the floor bears weight, so its wrist extension has a cap (see PLANTED_WRIST_MAX).
+      const all = measure(rig)
+      for (const sign of [1, -1] as const) {
+        const hand = rig.bones[sign === 1 ? 8 : 11],
+          fr = sign === 1 ? limbFrames.left : limbFrames.right
+        const pad = hand.localToWorld(palmPad(sign))
+        const down = -new Vector3(...fr.palmSurface).applyQuaternion(
+          hand.getWorldQuaternion(new Quaternion()),
+        ).y
+        const ext = all[(sign === 1 ? 'L.' : 'R.') + 'wrist.extension']
+        if (pad.y < PLANTED_PALM_HEIGHT && down > 0.8 && ext > PLANTED_WRIST_MAX + 0.5) {
+          const label = id + ' ' + performing + ' planted ' + (sign === 1 ? 'L' : 'R') + ' wrist'
+          if (PLANTED_WRIST_EXEMPT.has(id)) exempt.set(id, Math.max(exempt.get(id) ?? 0, ext))
+          else if (!failures.has(label))
+            failures.set(
+              label,
+              label +
+                ' at ' +
+                t.toFixed(2) +
+                's: extension ' +
+                ext.toFixed(1) +
+                ' degrees under load (cap ' +
+                PLANTED_WRIST_MAX +
+                ')',
+            )
+        }
       }
       if (id === 'all-fours-wrist-flexor')
         for (const sign of [1, -1]) {

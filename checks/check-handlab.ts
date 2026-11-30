@@ -64,7 +64,7 @@ function handBones(side: 1 | -1): Bone[] {
   const word = side === 1 ? 'left' : 'right',
     out: Bone[] = []
   for (const [mesh, structure] of structureByMesh) {
-    const n = structure.name ?? ''
+    const n = structure.displayName.toLowerCase()
     if (!n) continue
     if (!n.includes(word) || /toe|foot|tarsal/.test(n)) continue
     const finger = /(index|middle|ring|little) finger/.exec(n)?.[1] as Part | undefined
@@ -248,7 +248,7 @@ const EXPECT: Record<string, Expect> = {
   fist: {
     across: true,
     cascade: 'flexed',
-    rules: (m, _b, c) => {
+    rules: (_m, _b, c) => {
       const out: string[] = []
       // The fingertips close on the palm; the thumb lies across the middle phalanges.
       const tips = DIGITS.map((d) =>

@@ -36,7 +36,9 @@ export function fixturePoint(id: AuthoredId, mark: Mark, s: number) {
               ? 0.61
               : posture === 'allFours'
                 ? 0.72
-                : 0.66,
+                : posture === 'split'
+                  ? 0.62
+                  : 0.49,
       )
     case 'seat':
       // The side edge of the seat, beside the hip.
