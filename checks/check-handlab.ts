@@ -80,11 +80,10 @@ function handBones(side: 1 | -1): Bone[] {
       kind = n.startsWith('proximal') ? 'proximal' : 'distal'
       ray = 4
     } else if (/metacarpal/.test(n)) {
-      part = n.includes('first') ? 'thumb' : 'palm'
-      kind = n.includes('first') ? 'thumb' : 'metacarpal'
-      ray = n.includes('first')
-        ? 4
-        : 10 + ['second', 'third', 'fourth', 'fifth'].findIndex((w) => n.includes(w))
+      // The thumb's metacarpal is the thenar eminence: palm for contact, not part of the pulp.
+      part = 'palm'
+      kind = 'metacarpal'
+      ray = 10 + ['second', 'third', 'fourth', 'fifth', 'first'].findIndex((w) => n.includes(w))
     } else if (
       /(scaphoid|lunate|triquetral|pisiform|trapezium|trapezoid|capitate|hamate)/.test(n)
     ) {

@@ -21,6 +21,13 @@ import { onFloor } from '../../studio/choreography/types'
 import type { Gesture } from '../types'
 import { allFoursPose, handNotes, placeHand, sitInChair, V } from './kit'
 
+/**
+ * The solver's thumb capsules follow the rig joints, not the atlas bones, and the atlas thumb bones
+ * lie up to 20 mm nearer the handle than those capsules (measured by `check:handlab`, which skins
+ * the real bones). The thumb is kept this much further out of the handle so the bones clear it.
+ */
+const THUMB_MARGIN = 0.02
+
 export const grips: Gesture[] = [
   {
     id: 'palm-floor',
@@ -137,7 +144,7 @@ export const grips: Gesture[] = [
       placeThumb(r, side, a, {
         point: goalPt,
         facing: i2.palmar.clone(),
-        avoid: union(handleSurface, capsuleSurface(i2)),
+        avoid: union((p) => handleSurface(p) - THUMB_MARGIN, capsuleSurface(i2)),
         pad: 1,
         along: 0.6,
         prefer: [32, 28, 28, 30, 24],
