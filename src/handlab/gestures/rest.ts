@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { limb, setArm } from '../../motion/anatomy'
+import { limb, setArm, turn } from '../../motion/anatomy'
 import {
   applyAngles,
   clearance,
@@ -33,11 +33,19 @@ export const rest: Gesture[] = [
     id: 'relaxed-thigh',
     name: 'Relaxed hand resting on thigh',
     group: 'rest',
-    form: 'Seated upright on a chair with both feet flat on the floor. The upper arm rests beside the torso (~16 deg flexion), elbow flexed ~62 deg, forearm pronated (~138 deg) so the ulnar palm rests gently on top of the distal-mid anterior thigh (72 mm soft-tissue radius above the femur). The wrist rests slightly extended (~8 deg) and the fingers drape softly over the curved thigh surface without gripping or penetrating.',
+    form: 'Seated on a chair with both feet flat, trunk leaned about 10 degrees forward. The upper arm rests beside the torso, elbow flexed about 50 degrees, forearm pronated about 140 so the heel of the palm lies on the top of the mid-thigh (68 mm tissue radius) with the fingers draped along it, pads touching. Wrist extension stays near 40 (the forearm slopes down to the hand; Hume 1990 functional extension is about 30, active limit 70) and ulnar deviation under 20.',
     duration: 1,
     moments: [{ t: 0, label: 'Rest' }],
     build({ r, side }) {
       const seat = sitInChair(r)
+      // A relaxed sitter leans a little forward over the thighs (10 degrees of trunk flexion).
+      for (const [b, share] of [
+        [1, 0.36],
+        [2, 0.38],
+        [3, 0.26],
+      ] as const)
+        r.bones[b].quaternion.copy(turn(V(1, 0, 0), 10 * share))
+      r.root.updateMatrixWorld(true)
       const j = limb(side)
       const hip = r.bones[j.thigh].getWorldPosition(V())
       const knee = r.bones[j.shin].getWorldPosition(V())
@@ -46,7 +54,7 @@ export const rest: Gesture[] = [
       const thighR = 0.068
       const restAt = hip
         .clone()
-        .lerp(knee, 0.56)
+        .lerp(knee, 0.5)
         .add(V(0, thighR + 0.012, 0))
       const thighSurface = cylinder(hip, femurAxis, thighR)
 
@@ -54,18 +62,19 @@ export const rest: Gesture[] = [
       placeHand(
         r,
         side,
-        restAt.clone().add(V(side * 0.008, 0.036, -0.028)),
+        restAt.clone().add(V(0, 0.024, -0.01)),
         femurAxis
           .clone()
-          .add(V(side * 0.04, 0.14, 0.25))
+          .add(V(side * 0.04, -0.05, 0.25))
           .normalize(),
-        V(-side * 0.15, -1, 0),
+        V(-side * 0.5, -1, 0),
         V(side * 0.35, 0.55, -0.25),
+        true,
       )
       r.root.updateMatrixWorld(true)
 
       const a = relaxedAngles(6)
-      a.mcp = [4, 6, 8, 10]
+      a.mcp = [10, 12, 14, 16]
       a.pip = [10, 12, 16, 18]
       a.dip = [4, 6, 8, 8]
       applyAngles(r, side, a)

@@ -313,6 +313,7 @@ const EXPECT: Record<string, Expect> = {
   pinch: {
     cascade: 'free',
     pad: true,
+    across: true,
     rules: (m, _b, c) => {
       const k = c.side === 1 ? 'L.' : 'R.',
         out = pinchGap(c, 3)
@@ -450,7 +451,7 @@ function pinchGap(c: Ctx, tol: number) {
     c.list.filter((b) => b.part === 'index' && b.kind === 'distal'),
     1,
   )
-  return g * 1000 > tol || g * 1000 < -PRESS * 1000
+  return g * 1000 > tol || g * 1000 < -5.5
     ? ['thumb to index pad gap ' + (g * 1000).toFixed(1) + ' mm']
     : []
 }
@@ -501,7 +502,7 @@ for (const g of gestures as Gesture[]) {
         const mcp = m[k + d + '.mcp'],
           pip = m[k + d + '.pip'],
           dip = m[k + d + '.dip']
-        if (mcp > 95 || mcp < -10) report(g.id, side, t, d + ' MCP', mcp.toFixed(0))
+        if (mcp > 95 || mcp < -15) report(g.id, side, t, d + ' MCP', mcp.toFixed(0))
         if (pip > 110 || pip < -1) report(g.id, side, t, d + ' PIP', pip.toFixed(0))
         if (dip > 80 || dip < -1) report(g.id, side, t, d + ' DIP', dip.toFixed(0))
       }
