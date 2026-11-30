@@ -204,14 +204,16 @@ export const neckShoulder = {
   'towel-behind-back': st(
     'stand',
     {
-      ga: ['back', 0.045, -0.013, 0],
+      // The towel rests on the skin, a finger's width behind the spinous processes: the lower hand
+      // sits 2.5 cm back of the bone, the soft tissue the erector muscles fill.
+      ga: ['back', 0.045, -0.013, -0.025],
       gb: ['occiput', 0.02, -0.03, -0.02],
       f: grip,
       g: grip,
       eb: [-0.5, 0.9, 0],
     },
     'Pull upward with the top hand',
-    { ga: ['back', 0.045, 0.085, 0], gb: ['occiput', 0.02, 0.03, -0.02] },
+    { ga: ['back', 0.045, 0.085, -0.025], gb: ['occiput', 0.02, 0.03, -0.02] },
     { gear: ['towel'], view: [0.3, 0.3, -2.4] },
   ),
   'doorway-external-rotation': st(
@@ -244,13 +246,14 @@ export const neckShoulder = {
       spine: [-22, 0, 0],
       ga: ['floor', 0.03, 0, -0.69],
       gb: ['floor', -0.03, 0, -0.69],
-      // Hands planted behind, fingers pointing away from the body.
+      // Hands planted behind with the fingers turned out. Fingers straight back over a forearm that
+      // comes down from the shoulder need 85 degrees of wrist extension; turned out they need 65.
       ha: [
-        [0.1, 0, -1],
+        [1, 0, -0.3],
         [0, -1, 0],
       ],
       hb: [
-        [-0.1, 0, -1],
+        [-1, 0, -0.3],
         [0, -1, 0],
       ],
       f: open,

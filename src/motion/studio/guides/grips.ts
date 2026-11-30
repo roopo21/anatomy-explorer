@@ -2,25 +2,29 @@ import { scores, type AuthoredId } from '../../../studio/choreography'
 import type { Reach } from '../../../studio/choreography/types'
 import { fixturePoint, markOf } from './contacts'
 import { Quaternion, Vector3 } from 'three'
-import {
-  armFrame,
-  reachPalm,
-  limb,
-  bindFlexion,
-  clamp,
-  prefixOf,
-  turn,
-  vec,
-  type Side,
-} from '../../anatomy'
-import { digitAxes, digitTips } from '../../distalJoints'
-import { indexOfJoint, pivot, type Joint } from '../../joints'
+import { armFrame, handShape, measure, reachPalm, limb, type Side } from '../../anatomy'
 import type { MovementRig } from '../../movementRig'
+import {
+  anglesOf,
+  applyAngles,
+  capsuleSurface,
+  closeFingers,
+  cylinder,
+  fingerCapsules,
+  halfSpace,
+  placeThumb,
+  union,
+  type HandAngles,
+} from '../../hands/fit'
+import { gripPoint, palmPad, worldGrip } from '../anchors'
+import { limbFrames } from '../../limbFrames'
+import { onFloor } from '../../../studio/choreography/types'
 
-import { gripPoint, worldGrip } from '../anchors'
-
-/** Close each phalanx up to the surface of a circular handle. The pad is a capsule
- * around its bone. Stopping one hinge still lets the next hinge wrap around. */
+/**
+ * Close each phalanx onto a cylindrical handle using the shared Hand Lab closure and thumb
+ * opposition solvers (`src/motion/hands/fit.ts`), keeping PIP-DIP coupling and avoiding handle
+ * penetration.
+ */
 function wrapHandle(
   r: MovementRig,
   s: Side,
@@ -29,54 +33,51 @@ function wrapHandle(
   radius: number,
   thumb = true,
 ) {
-  const side = prefixOf(s)
-  for (const [d, digit] of ['Index', 'Middle', 'Ring', 'Little'].entries()) {
-    const count = 3
-    for (let k = 1; k <= count; k++) {
-      const name = side + digit + k
-      const i = indexOfJoint[name as Joint]
-      const joint = r.bones[i]
-      const origin = joint.getWorldPosition(new Vector3())
-      const parent = joint.parent!.getWorldQuaternion(new Quaternion())
-      const axis = vec(digitAxes[name].flex)
-      const bind = bindFlexion(name)
-      const segment =
-        k < count
-          ? r.rest[i + 1]
-          : vec(digitTips[(side + digit) as keyof typeof digitTips]).sub(pivot(i))
-      const a = origin.sub(start)
-      a.addScaledVector(line, -a.dot(line))
-      const pad = 0.009 - 0.0008 * (k - 1) - (d === 3 ? 0.001 : 0)
-      const limit = [75 + d * 3, 94 + d * 2, 61 + d * 2][k - 1]
-      const gap = (angle: number) => {
-        const v = segment
-          .clone()
-          .applyQuaternion(turn(axis, angle - bind))
-          .applyQuaternion(parent)
-        v.addScaledVector(line, -line.dot(v))
-        const t = clamp(-a.dot(v) / Math.max(1e-12, v.lengthSq()), 0, 1)
-        return a.clone().addScaledVector(v, t).length() - radius - pad
-      }
-      let angle = limit
-      // Search outward from a straight finger so the segment stops at the near
-      // surface even if its fully flexed position would clear the far surface.
-      for (let lo = 0; lo < limit; lo += 8) {
-        let low = lo,
-          high = Math.min(limit, lo + 8)
-        if (gap(high) > 0) continue
-        for (let n = 0; n < 6; n++) {
-          const mid = (low + high) / 2
-          if (gap(mid) > 0) low = mid
-          else high = mid
-        }
-        angle = low
-        break
-      }
-      joint.quaternion.copy(turn(axis, angle - bind))
-      joint.updateWorldMatrix(false, false)
-    }
+  const axis = line.clone().normalize()
+  const surface = cylinder(start, axis, radius)
+  const a: HandAngles = {
+    mcp: [8, 10, 12, 14],
+    pip: [10, 12, 14, 16],
+    dip: [5, 6, 8, 8],
+    fan: [1.5, 0, -1.5, -3],
+    thumb: [28, 34, 24, 28, 20],
   }
-  if (thumb && radius > 0.005) opposeThumb(r, s, start, line, radius)
+  applyAngles(r, s, a)
+  closeFingers(r, s, a, surface, {
+    press: 0.0005,
+    limit: { mcp: 84, pip: 100, dip: 68 },
+    coupling: 0.66,
+  })
+  if (thumb && radius > 0.005) {
+    const f = armFrame(s)
+    const hand = r.bones[limb(s).hand]
+    const hq = hand.getWorldQuaternion(new Quaternion())
+    const wristDir = f.handLong.clone().negate().applyQuaternion(hq)
+    wristDir.addScaledVector(axis, -wristDir.dot(axis)).normalize()
+    const i1 = fingerCapsules(r, s, 'Index')[0]
+    const proj = i1.a.clone().sub(start).dot(axis)
+    const goal = start
+      .clone()
+      .addScaledVector(axis, proj)
+      .addScaledVector(wristDir, radius + 0.011)
+    const i2 = fingerCapsules(r, s, 'Index')[1]
+    placeThumb(r, s, a, {
+      point: goal,
+      facing: i2.palmar.clone(),
+      avoid: union(surface, capsuleSurface(i2)),
+      avoidMargin: 0.006,
+      pad: 1,
+      along: 0.65,
+      prefer: [28, 34, 24, 28, 20],
+      limits: [
+        [-8, 44],
+        [0, 52],
+        [0, 48],
+        [0, 62],
+        [0, 72],
+      ],
+    })
+  }
 }
 
 /** Turn both hands across a rigid shaft, keeping their grip centres where the arms reached. */
@@ -91,93 +92,6 @@ function alignShaft(r: MovementRig) {
     const q = turn.multiply(r.bones[j.hand].getWorldQuaternion(new Quaternion()))
     reachPalm(r, s, center, q, gripPoint(s), r.bones[j.fore].getWorldPosition(new Vector3()))
   }
-}
-
-/** Oppose the thumb from its saddle joint. Fit its pad on the wrist side of a
- * handle while keeping both phalanges clear of the handle's surface. */
-function opposeThumb(r: MovementRig, s: Side, center: Vector3, line: Vector3, radius: number) {
-  const hand = r.bones[limb(s).hand],
-    side = prefixOf(s)
-  const base = indexOfJoint[(side + 'Thumb0') as Joint]
-  const frame = armFrame(s)
-  const c = hand.worldToLocal(center.clone()),
-    axis = line.clone().applyQuaternion(hand.getWorldQuaternion(new Quaternion()).invert())
-  const along = frame.handLong.clone().negate()
-  along.addScaledVector(axis, -along.dot(axis)).normalize()
-  const index = r.rest[indexOfJoint[(side + 'Index1') as Joint]]
-  const goal = c
-    .clone()
-    .addScaledVector(axis, index.clone().sub(c).dot(axis))
-    .addScaledVector(along, radius + 0.008)
-  const angles = [28, 35, 24, 28, 20],
-    limits = [
-      [-8, 44],
-      [0, 50],
-      [0, 48],
-      [0, 62],
-      [0, 72],
-    ]
-  const axes = digitAxes[side + 'Thumb0']
-  const tip = vec(digitTips[(side + 'Thumb') as keyof typeof digitTips]).sub(pivot(base + 2))
-  function apply() {
-    r.bones[base].quaternion
-      .copy(turn(vec(axes.flex), angles[0]))
-      .multiply(turn(vec(axes.spread!), angles[1]))
-      .multiply(turn(vec(axes.twist!), angles[2]))
-    for (let k = 1; k <= 2; k++) {
-      const name = side + 'Thumb' + k
-      r.bones[base + k].quaternion.copy(
-        turn(vec(digitAxes[name].flex), angles[k + 2] - bindFlexion(name)),
-      )
-    }
-  }
-  function cost() {
-    apply()
-    const q = r.bones[base].quaternion.clone()
-    const mcp = r.rest[base + 1].clone().applyQuaternion(q).add(r.rest[base])
-    const ip = r.rest[base + 2]
-      .clone()
-      .applyQuaternion(q.multiply(r.bones[base + 1].quaternion))
-      .add(mcp)
-    const end = tip
-      .clone()
-      .applyQuaternion(q.multiply(r.bones[base + 2].quaternion))
-      .add(ip)
-    let penalty = 0
-    for (const [a, b] of [
-      [r.rest[base], mcp],
-      [mcp, ip],
-      [ip, end],
-    ]) {
-      const start = a.clone().sub(c),
-        dir = b.clone().sub(a)
-      start.addScaledVector(axis, -axis.dot(start))
-      dir.addScaledVector(axis, -axis.dot(dir))
-      const dist = start
-        .clone()
-        .addScaledVector(dir, clamp(-start.dot(dir) / Math.max(1e-12, dir.lengthSq()), 0, 1))
-        .length()
-      penalty += Math.max(0, radius + 0.008 - dist) ** 2
-    }
-    return end.distanceToSquared(goal) + penalty * 20
-  }
-  let best = cost()
-  for (const step of [12, 6, 3, 1])
-    for (let sweep = 0; sweep < 3; sweep++)
-      for (let k = 0; k < angles.length; k++) {
-        const old = angles[k]
-        let kept = old
-        for (const sign of [-1, 1]) {
-          angles[k] = clamp(old + sign * step, limits[k][0], limits[k][1])
-          const v = cost()
-          if (v < best) {
-            best = v
-            kept = angles[k]
-          }
-        }
-        angles[k] = kept
-      }
-  apply()
 }
 
 /** The final shaft passes through both hands even between the authored beats. */
@@ -216,5 +130,64 @@ export function fitGuideGrips(r: MovementRig, id: AuthoredId, reaches: (Reach | 
       const axis = worldGrip(r, s, 0.02, hook).sub(center).normalize()
       wrapHandle(r, s, center, axis, hook ? 0.004 : 0.012)
     }
+  }
+}
+
+/**
+ * The floor the fingers are lowered onto. The rig's fingertip points sit under the pulp, and the
+ * physics check counts a point more than 5 mm below the floor as sunk, so the capsules stop 6 mm
+ * above it, where the soft skin of a loaded pad flattens onto the floor.
+ */
+const FLOOR = halfSpace(new Vector3(0, 0.006, 0), new Vector3(0, 1, 0))
+/** A palm this close to the floor, facing it, is bearing weight; it eases out over the next 3 cm. */
+const PLANTED_HEIGHT = 0.03
+const smooth = (v: number) => {
+  const u = Math.min(1, Math.max(0, v))
+  return u * u * (3 - 2 * u)
+}
+/**
+ * A planted palm lets its fingers lie on the floor. The preset `onFloor` hand is straight and
+ * parallel, so on a hand whose knuckles arch or whose wrist is tilted some fingers hover and
+ * others dig in. The Hand Lab floor-palm solver starts them lifted and lowers each phalanx until it
+ * rests on the floor, the way a loaded hand spreads its pads. The result is blended in by how
+ * planted the palm is, so a hand touching down or lifting off changes shape smoothly. Hands that
+ * are not planted, and grips, are left as the guide authored them.
+ */
+export function conformPalmsToFloor(r: MovementRig) {
+  const now = measure(r)
+  for (const s of [1, -1] as const) {
+    const hand = r.bones[limb(s).hand],
+      frame = s === 1 ? limbFrames.left : limbFrames.right
+    const pad = hand.localToWorld(palmPad(s))
+    const down = -new Vector3(...frame.palmSurface).applyQuaternion(
+      hand.getWorldQuaternion(new Quaternion()),
+    ).y
+    const weight = (1 - smooth((pad.y - PLANTED_HEIGHT) / 0.03)) * smooth((down - 0.7) / 0.15)
+    if (weight <= 0) continue
+    // The shape the guide gave the hand, read back from the rig.
+    const key = (s === 1 ? 'L.' : 'R.') as 'L.' | 'R.'
+    const given = anglesOf(handShape(onFloor))
+    const names = ['index', 'middle', 'ring', 'little'] as const
+    for (const joint of ['mcp', 'pip', 'dip'] as const)
+      names.forEach((n, i) => (given[joint][i] = now[key + n + '.' + joint]))
+    const a = anglesOf(handShape(onFloor))
+    a.mcp = [-24, -24, -24, -24]
+    a.pip = [0, 0, 0, 0]
+    a.dip = [0, 0, 0, 0]
+    applyAngles(r, s, a)
+    closeFingers(r, s, a, FLOOR, {
+      press: 0.0005,
+      limit: { mcp: 30, pip: 25, dip: 20 },
+      coupling: 0,
+      touch: 'pads',
+    })
+    // Fingers rest on the floor, never pressed back past straight. The scanned bind hands differ a
+    // degree or so between sides, so straight keeps the 2 degrees `check:hands` leaves for that.
+    for (const joint of ['mcp', 'pip', 'dip'] as const)
+      for (let i = 0; i < 4; i++) {
+        const floor = joint === 'mcp' ? -30 : 2
+        a[joint][i] = Math.max(floor, given[joint][i] + (a[joint][i] - given[joint][i]) * weight)
+      }
+    applyAngles(r, s, a)
   }
 }

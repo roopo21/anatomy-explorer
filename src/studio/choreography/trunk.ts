@@ -157,7 +157,7 @@ export const trunk = {
     'allFours',
     { ga: 'floor', gb: 'floor' },
     [
-      ['Rock onto the hands', { shift: [0, 0, 0.09], spine: [-19, 0, 0], neck: [-13, 0, 0] }],
+      ['Rock onto the hands', { shift: [0, 0, 0.04], spine: [-19, 0, 0], neck: [-13, 0, 0] }],
       [
         'Sit toward the heels',
         {

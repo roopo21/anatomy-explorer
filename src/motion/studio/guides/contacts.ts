@@ -22,18 +22,23 @@ export function fixturePoint(id: AuthoredId, mark: Mark, s: number) {
     seated = posture === 'chair' || posture === 'figureFour'
   switch (mark) {
     case 'floor':
-      // On all fours and in pigeon the hands sit under the shoulders, so a flat palm needs no
-      // more wrist extension than the wrist has.
+      // The hands sit ahead of the shoulders, not under them: with the forearm upright a flat
+      // palm needs 85 to 90 degrees of wrist extension, past what a loaded wrist does. Leaning the
+      // forearm forward about 20 degrees brings that to about 70 (see `hand-grip-poses`).
       return V(
         s * 0.2,
         0.009,
         posture === 'prone'
           ? 0.4
           : posture === 'pigeon'
-            ? 0.46
-            : posture === 'allFours'
-              ? 0.55
-              : 0.49,
+            ? 0.62
+            : id === 'downward-dog'
+              ? 0.58
+              : posture === 'allFours'
+                ? 0.72
+                : posture === 'split'
+                  ? 0.55
+                  : 0.49,
       )
     case 'seat':
       // The side edge of the seat, beside the hip.
