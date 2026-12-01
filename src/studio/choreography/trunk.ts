@@ -23,8 +23,8 @@ export const trunk = {
     'heelSit',
     // Knees slightly apart so the trunk settles between the thighs, buttocks toward the heels.
     {
-      leg: [60, 8, 150],
-      other: [60, 8, 150],
+      leg: [66, 8, 150],
+      other: [66, 8, 150],
       a: [-4, 14, 16],
       b: [-4, 14, 16],
       held: ['leg', 'other', 'trunk'],
