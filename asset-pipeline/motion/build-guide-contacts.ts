@@ -1,5 +1,5 @@
 /** Keep the extremal target-tissue vertices that extend beyond the skeleton and costume. */
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { from } from './geometry'
 import previews from '../../src/anatomy/generated/previews.json'
 import { scores, type AuthoredId } from '../../src/studio/choreography'
@@ -26,9 +26,14 @@ const rig = createMovementRig(),
         : i,
   )
 const performer = await from('src/motion/studio/assets/performer.glb', true)
-const result: Record<string, number[][]> = {},
+// ONLY=id,id rebuilds just those guides and keeps the others as they are.
+const only = process.env.ONLY?.split(','),
+  result: Record<string, number[][]> = only
+    ? JSON.parse(await readFile('src/motion/studio/guides/tissue-contacts.json', 'utf8'))
+    : {},
   pv = previews.previews as Record<string, { url: string }>
 for (const id of Object.keys(scores) as AuthoredId[]) {
+  if (only && !only.includes(id)) continue
   const score = scores[id],
     witness = new Map<string, number[]>()
   for (const side of (score.both ? ['left'] : ['left', 'right']) as ('left' | 'right')[]) {

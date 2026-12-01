@@ -5,6 +5,7 @@ import { solveLimb, worldRotation, type MovementRig } from '../../movementRig'
 import { legFrame, turn, type Side } from '../../anatomy'
 import { ANKLE_Y } from '../../joints'
 import { flatPalmOrientation, palmOrientation } from '../handOrientation'
+import { gravityOn } from '../../physics/policy'
 import { lowestHand } from './ground'
 import { palmPad } from '../anchors'
 import { placeHand } from './contacts'
@@ -72,18 +73,26 @@ function kneel(r: MovementRig, p: Pose, id: AuthoredId) {
         i + 1,
         V(0, Math.sin(((l[2] ?? 120) - 90) * rad), -Math.cos(((l[2] ?? 120) - 90) * rad)),
       )
-    else swing(r, i + 1, V(sign * Math.sin((l[4] ?? 0) * rad) * 0.55, 0.032, -1))
+    else
+      swing(
+        r,
+        i + 1,
+        V(sign * Math.sin((l[4] ?? 0) * rad) * 0.55, id === 'childs-pose' ? 0.046 : 0.032, -1),
+      )
     // The ankle points the foot: about 50 degrees with the instep on the floor, less against a
     // wall, and dorsiflexed with the toes turned under.
     const foot = r.bones[i + 2],
       side = sign as Side
-    foot.quaternion.copy(
-      turn(legFrame(side).ankleAxis, uprightShin ? 38 : id === 'toes-tucked-kneel' ? -12 : 50),
-    )
+    if (id === 'childs-pose') worldRotation(foot, rot(-122))
+    else
+      foot.quaternion.copy(
+        turn(legFrame(side).ankleAxis, uprightShin ? 38 : id === 'toes-tucked-kneel' ? -12 : 50),
+      )
     foot.updateMatrixWorld(true)
     low = Math.min(low, at(r, i + 1).y)
   }
   r.root.position.y += 0.052 - low
+  if (id === 'childs-pose') r.root.position.z += 0.14 - at(r, 13).z
   r.root.updateMatrixWorld(true)
   if (legs.length === 1) supportFoot(r, legs[0] === 12 ? 15 : 12)
 }
@@ -95,12 +104,14 @@ function forearms(r: MovementRig, id: AuthoredId) {
     const y = Math.max(-length + 0.0001, 0.04 - origin.y),
       z = Math.sqrt(Math.max(0, length * length - y * y))
     // Elbows under or just ahead of the shoulders.
-    swing(r, arm, V(s * 0.018, y, z * (id === 'frog' ? 0.7 : 0.12)))
+    // Elbows a hand's width outside the shoulders, which keeps the humerus inside its range.
+    swing(r, arm, V(s * (id === 'frog' ? 0.018 : 0.05), y, z * (id === 'frog' ? 0.7 : 0.12)))
     swing(r, arm + 1, V(s * -0.08, -0.035, 1))
     worldRotation(r.bones[arm + 2], flatPalmOrientation(s, V(0, 0, 1), V(0, -1, 0)))
   }
 }
 const hookFeet = new Set<AuthoredId>([
+  'double-knee-to-chest',
   'suboccipital-nod',
   'supine-hip-internal-rotation',
   'pelvic-tilts',
@@ -131,7 +142,10 @@ export function prepareSupports(r: MovementRig, id: AuthoredId, p: Pose) {
     }
   }
   if (id === 'frog' || id === 'puppy-pose') {
-    r.root.quaternion.premultiply(rot(id === 'frog' ? 24 + (p.pelvis?.[0] ?? 0) * -0.9 : 25))
+    // The puppy pose starts on all fours with the chest high and sinks the chest as the hips
+    // tip; its pitch follows the pelvis tilt of the beat.
+    const sink = id === 'frog' ? 24 + (p.pelvis?.[0] ?? 0) * -0.9 : ((p.pelvis?.[0] ?? 0) / 17) * 25
+    r.root.quaternion.premultiply(rot(sink))
     r.root.updateMatrixWorld(true)
   }
   if (id === 'downward-dog') {
@@ -176,8 +190,13 @@ export function prepareSupports(r: MovementRig, id: AuthoredId, p: Pose) {
     if (id === 'standing-hamstring-step') supportFoot(r, 12, 0.16)
   } else if (posture === 'supine') {
     if (hookFeet.has(id) || (id === 'supine-figure-four' && (p.other?.[0] ?? 0) < 70)) {
-      const legs = id === 'supine-figure-four' && (p.leg?.[4] ?? 0) > 0 ? [15] : [12, 15]
-      for (const i of legs) supportFoot(r, i)
+      const legs =
+        id === 'supine-figure-four' && (p.leg?.[4] ?? 0) > 0
+          ? [15]
+          : id === 'double-knee-to-chest'
+            ? [12, 15].filter((i) => ((i === 12 ? p.leg?.[0] : p.other?.[0]) ?? 0) < 80)
+            : [12, 15]
+      for (const i of legs) supportFoot(r, i, gravityOn(id) ? 0.016 : 0)
     }
   } else if (posture === 'chair' || posture === 'figureFour') {
     for (const i of [12, 15]) {
@@ -210,11 +229,11 @@ export function prepareSupports(r: MovementRig, id: AuthoredId, p: Pose) {
       worldRotation(r.bones[arm + 2], palmOrientation(s, V(-s * 0.15, 1, -0.2), V(-s, 0, 0)))
     }
   }
-  if (id === 'frog' || id === 'sphinx') forearms(r, id)
+  if (id === 'frog' || (id === 'sphinx' && (p.spine?.[0] ?? 0) < -10)) forearms(r, id)
 }
 // When the torso rolls or lies down, free fingers and elbows can meet the floor
 // before the pelvis. Reposition the arm so the body's weight stays on its support.
-export function clearFloorArms(r: MovementRig, id: AuthoredId) {
+export function clearFloorArms(r: MovementRig, id: AuthoredId, p?: Pose) {
   if (
     ![
       'supine',
@@ -230,6 +249,8 @@ export function clearFloorArms(r: MovementRig, id: AuthoredId) {
   )
     return
   for (const s of [1, -1]) {
+    const reach = s === 1 ? p?.ga : p?.gb
+    if (gravityOn(id) && reach && reach !== 'free') continue
     const arm = s === 1 ? 6 : 9
     for (let pass = 0; pass < 2; pass++) {
       r.root.updateMatrixWorld(true)
@@ -259,7 +280,7 @@ export function floorHands(r: MovementRig, id: AuthoredId, p: Pose) {
   if (id === 'downward-dog') {
     placeHand(r, id, ['floor', 0.005, -0.007, 0.09], 1)
     placeHand(r, id, ['floor', -0.005, -0.007, 0.09], -1)
-  } else if ((id === 'childs-pose' && p.pelvis) || id === 'puppy-pose') {
+  } else if (id === 'childs-pose' && p.pelvis && !p.ga) {
     const goal = (s: number) => {
       const hand = at(r, s === 1 ? 8 : 11)
       return ['floor', hand.x - s * 0.2, -0.006, hand.z + 0.06 - 0.49] as const

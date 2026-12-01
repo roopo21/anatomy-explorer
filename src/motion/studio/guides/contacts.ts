@@ -367,7 +367,7 @@ export function placeHand(
       'pigeon',
     ].includes(posture)
   ) {
-    preferred.y = Math.max(0.155, preferred.y)
+    preferred.y = Math.max(elbowAim ? 0.055 : 0.155, preferred.y)
     if (posture === 'supine' && mark === 'nape') preferred.copy(V(s * 0.35, 0.17, goal.z + 0.12))
   }
   const backOfHand = mark === 'back' || mark === 'backHip' ? 'back' : undefined

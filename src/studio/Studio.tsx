@@ -339,15 +339,23 @@ function Workspace({ children }: { children: ReactNode }) {
           <h2>Camera</h2>
           <div className="studio-row">
             <div className="studio-views" role="group" aria-label="Camera angle">
-              {(['Teaching', 'Front', 'Side', 'Back', 'Overhead', 'Focus'] as Angle[]).map((a) => (
-                <button
-                  key={a}
-                  aria-pressed={angle === a}
-                  onClick={() => useStudio.setState({ angle: a })}
-                >
-                  {a === 'Overhead' ? 'Top' : a === 'Focus' ? 'Focus region' : a}
-                </button>
-              ))}
+              {(['Teaching', 'Front', 'Side', 'Back', 'Overhead', 'Floor', 'Focus'] as Angle[]).map(
+                (a) => (
+                  <button
+                    key={a}
+                    aria-pressed={angle === a}
+                    onClick={() => useStudio.setState({ angle: a })}
+                  >
+                    {a === 'Overhead'
+                      ? 'Top'
+                      : a === 'Floor'
+                        ? 'Floor level'
+                        : a === 'Focus'
+                          ? 'Focus region'
+                          : a}
+                  </button>
+                ),
+              )}
             </div>
             <button
               aria-label="Frame movement"

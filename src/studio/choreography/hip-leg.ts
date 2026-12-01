@@ -16,36 +16,83 @@ const crossed: Leg = [87, 31, 99, 0, 56],
   // Seated at chair height a straight leg reaches the floor at about 61 degrees of hip flexion.
   heel: Leg = [61, 3, 4, -14],
   bent: Leg = [45, 0, 88]
-// The 90/90 position, written in the pelvis's own frame (the pelvis turns toward the front shin):
-// the front hip is flexed past 90 and turned out about 75 degrees, which lays the shin across in
-// front of the body; the back thigh points out and a little back with the hip turned in as far as
-// it goes. The back shin then reaches the floor only by tilting the pelvis toward the front leg.
-const nineFront: Leg = [100, 50, 90, 0, 75],
-  nineBack: Leg = [60, 55, 100, 0, -55],
-  nineKnees: Leg = [140, 35, 135, 25, 15]
+// The 90/90 hip switch is a windshield wiper: sitting on the sit bones with the hands flat on the
+// floor behind the hips, both knees rise together through the middle (feet flat and wider than the
+// shoulders) and fall to the other side. The ends are the two 90/90 positions: the front hip turned
+// out so the outer thigh and shin lie on the floor, the back hip turned in so the inner knee and
+// shin lie on the floor, the pelvis turned a little toward the front leg and tipped toward it, the
+// trunk leaning back onto the hands (an upright trunk puts the shoulders higher than the arms
+// reach). Every angle was solved against the skin and the bare tissue through the guide's own
+// pipeline with `checks/gravity/solve-ninety.ts`; the hip angles stay inside normal ranges.
+const nineFront: Leg = [129.3, 49.8, 97.3, 46.4, 38.8, 0],
+  nineBack: Leg = [51, 53.8, 103.7, 35.5, -47.7, 0],
+  // Feet flat and wide in front, knees up, hips near neutral rotation: the middle.
+  nineKnees: Leg = [119.6, 44.8, 96.3, 48.5, 4.7, 0]
+// Trunk counter-bends and counter-turns against the pelvis so the shoulders stay level.
+const SPINE_TURN = 0.7,
+  SPINE_LEAN = 0.8
+// The arms are held forward and bent, a little out, for balance, as in any seated switch: from an
+// upright seat the shoulders are higher than the arms reach the floor beside the hips, and a palm
+// flat on the floor beside them needs a wrist bent 85 to 90 degrees.
+const nineHands = {
+  a: [28, 14, 62],
+  b: [28, 14, 62],
+  ga: 'free',
+  gb: 'free',
+} as const
 const nineSet: Pose = {
   leg: nineFront,
   other: nineBack,
-  pelvis: [0, -40, 14] as const,
-  spine: [0, 0, 0] as const,
-  ga: 'ownThigh',
-  gb: 'Bthigh',
+  pelvis: [-3.8, -10.9, 20.8] as const,
+  spine: [-6, SPINE_TURN * 10.9, -SPINE_LEAN * 20.8] as const,
+  neck: [16, 0, 0] as const,
+  held: ['trunk', 'a', 'b'],
+  ...nineHands,
 }
 const nineSwitch: Pose = {
   leg: nineKnees,
   other: nineKnees,
-  pelvis: [0, 0, 0] as const,
-  spine: [0, 0, 0] as const,
-  ga: 'ownKnee',
-  gb: 'ownKnee',
+  pelvis: [-19.8, 0, 0] as const,
+  spine: [5.3, 0, 0] as const,
+  neck: [16, 0, 0] as const,
+  held: ['trunk', 'leg', 'other', 'a', 'b'],
 }
+// Waypoints of the move from the left 90/90 to the middle, solved with `solve-ninety.ts via`: the
+// back leg's knee rises first and only then untwists, so its shin never dips into the floor and
+// the sit bones stay down. Columns: front leg [flex, out, knee, plantar, roll], back leg (same),
+// pelvis [tilt, turn, roll], spine flexion.
+const nineWay: number[][] = [
+  [128.9, 48.7, 101.7, 47.3, 35.9, 49.7, 51.2, 110, 35.5, -48.8, -0.2, -6.6, 21.5, -0.5, 0],
+  [133.8, 47.4, 105.5, 49.3, 34.4, 47.2, 50.7, 105.5, 30.8, -47.3, 3.9, -2.7, 20.6, 7, 0.8],
+  [132.2, 48.1, 107.2, 51.3, 34, 50.1, 50.8, 108.9, 36.2, -46.2, 8.2, -5.2, 20.8, 8.8, -0.2],
+  [129.1, 51, 103.4, 49.6, 33.3, 56.5, 51.7, 103.3, 36.5, -50.6, -2.5, 9.2, 22.1, 10.3, 1.2],
+  [122.4, 53.4, 104.6, 52.2, 31.7, 67.3, 51.6, 100.3, 33.4, -48.2, -7.3, 22, 23, 12.6, -1.9],
+  [124.5, 51.1, 102.1, 63.3, 31.4, 77.5, 50, 92.3, 29.7, -47.2, -13.2, 20.7, 21.4, 9.6, 0.4],
+  [119, 50.9, 99.8, 48.7, 26.8, 85, 50.7, 87.5, 31.6, -31.6, -19.2, 18.6, 21.9, 12.4, 0],
+  [123.6, 49.5, 93.1, 47.2, 24.5, 106.6, 47.9, 83.8, 33.8, -12.3, -15.5, 8.6, 18.9, 3.7, 2.3],
+  [123, 51, 94.9, 41.7, 22.8, 107.1, 41.7, 87.6, 36.3, -4.8, -16.6, 9.9, 22, 7.6, 5.2],
+]
+// `flip` is the move toward the other 90/90: the legs swap roles and the turn mirrors.
+const nineVia = (x: number[], flip: boolean): Pose => ({
+  leg: (flip ? [x[5], x[6], x[7], x[8], x[9], 0] : [x[0], x[1], x[2], x[3], x[4], 0]) as Leg,
+  other: (flip ? [x[0], x[1], x[2], x[3], x[4], 0] : [x[5], x[6], x[7], x[8], x[9], 0]) as Leg,
+  pelvis: [x[10], flip ? -x[11] : x[11], flip ? -x[12] : x[12]],
+  spine: [
+    x[13],
+    (flip ? SPINE_TURN : -SPINE_TURN) * x[11],
+    (flip ? SPINE_LEAN : -SPINE_LEAN) * x[12] + (flip ? -x[14] : x[14]),
+  ],
+  held: ['trunk', 'leg', 'other', 'a', 'b'],
+})
+const towardMid = (flip: boolean) => nineWay.map((x) => nineVia(x, flip))
+const fromMid = (flip: boolean) => nineWay.map((x) => nineVia(x, flip)).reverse()
 const nineOther: Pose = {
   leg: nineBack,
   other: nineFront,
-  pelvis: [0, 40, -14] as const,
-  spine: [0, 0, 0] as const,
-  ga: 'Bthigh',
-  gb: 'ownThigh',
+  pelvis: [-3.8, 10.9, -20.8] as const,
+  spine: [-6, -SPINE_TURN * 10.9, SPINE_LEAN * 20.8] as const,
+  neck: [16, 0, 0] as const,
+  held: ['trunk', 'a', 'b'],
 }
 export const hipLeg = {
   'kneeling-hip-flexor': st('halfKneel', {}, 'Tuck the pelvis and move forward', {
@@ -134,7 +181,7 @@ export const hipLeg = {
       // The front foot is flexed, as yoga teachers cue, to keep the knee comfortable.
       leg: [108, 30, 125, 0, 72],
       other: [-30, -14, 6, 48],
-      spine: [8, 0, 0],
+      spine: [12, 0, 0],
       // The pelvis rolls down toward the front leg, as it does when the front hip settles.
       pelvis: [0, -15, 22],
       ga: 'floor',
@@ -160,19 +207,20 @@ export const hipLeg = {
     nineSet,
     [
       [
-        'Square the chest and hinge over the front shin',
-        { spine: [34, -22, 0], ga: 'ownShin', gb: 'ownThigh' },
+        'Raise both knees through the middle, feet flat and wide',
+        { ...nineSwitch, via: towardMid(false) },
       ],
-      ['Sit tall again', { spine: [0, 0, 0], ga: nineSet.ga, gb: nineSet.gb }],
-      ['Lift both knees, feet down, hips a little off the floor', nineSwitch],
-      ['Let the knees fall across into the other 90/90', nineOther],
-      ['Lift both knees again', nineSwitch],
+      ['Lower both knees across into the other 90/90', { ...nineOther, via: fromMid(true) }],
+      ['Raise both knees through the middle again', { ...nineSwitch, via: towardMid(true) }],
     ],
-    { both: true },
+    { both: true, pace: 2.2, returnVia: fromMid(false) },
   ),
   'lying-leg-crossover': seq('supine', { a: [0, 86, 2], b: [0, 86, 2] }, [
-    ['Lift the straight leg', { leg: [78, 0, 6] }],
-    ['Lower it across the body', { leg: [80, -42, 8], pelvis: [0, -32, 0], spine: [0, 24, 0] }],
+    ['Lift the straight leg', { leg: [78, 0, 6], held: ['leg'] }],
+    [
+      'Lower it across the body',
+      { leg: [80, -42, 8], pelvis: [0, -32, 0], spine: [0, 24, 0], held: ['leg', 'trunk'] },
+    ],
   ]),
   'standing-itb': st(
     'stand',
@@ -326,11 +374,24 @@ export const hipLeg = {
     { leg: [-4, 0, 124], a: [146, 8, 93], b: [146, 8, 93] },
     { gear: ['quadStrap'] },
   ),
+  // Sit tall on the heels with the hands resting on the thighs, then tip the trunk back from the
+  // hips (pelvis and lumbar spine) and put both flat palms down just behind the hips, fingers
+  // forward. The arms stay slightly bent and the wrists about 70 degrees, so the hands bear the
+  // weight without end-range wrist or shoulder.
   'heel-sit-lean-back': st(
     'heelSit',
-    { ga: [0.24, 0.03, -0.25], gb: [-0.24, 0.03, -0.25] },
+    { ga: 'ownThigh', gb: 'ownThigh' },
     'Lean back with the hands supporting you',
-    { spine: [-25, 0, 0], pelvis: [-10, 0, 0] },
+    {
+      spine: [-35, 0, 0],
+      pelvis: [-45, 0, 0],
+      // The hips open as the trunk tips back, so the thighs stay flat on the floor and the feet
+      // stay where they were.
+      leg: [54, 3, 140, 34],
+      other: [54, 3, 140, 34],
+      ga: [0.17, 0.009, -0.2],
+      gb: [-0.17, 0.009, -0.2],
+    },
     both,
   ),
   'doorway-hamstring': st(
@@ -354,7 +415,8 @@ export const hipLeg = {
   ),
   'seated-forward-fold': st(
     'longSit',
-    { ga: 'ownShin', gb: 'ownShin' },
+    // Sit tall with the hands resting on the thighs, then slide them along the legs.
+    { ga: 'ownThigh', gb: 'ownThigh' },
     'Hinge forward and reach along both shins',
     { pelvis: [18, 0, 0], spine: [34, 0, 0], neck: [17, 0, 0], ga: 'ownToe', gb: 'ownToe' },
     both,

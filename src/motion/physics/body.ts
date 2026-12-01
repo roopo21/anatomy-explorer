@@ -69,6 +69,10 @@ const handish = (i: number) => /Hand|Thumb|Index|Middle|Ring|Little/.test(joints
 const jointsOf = (sets: Float32Array[]) =>
   Uint8Array.from(sets.flatMap((w, i) => Array(w.length / 3).fill(i)))
 /** The joint each witness belongs to, in the order `worldWitnesses` writes them. */
+/** Each witness's coordinate along its bone's local y axis, metres from the joint (negative: down the limb). */
+export const witnessAlong = Float32Array.from(
+  witnesses.flatMap((w) => Array.from({ length: w.length / 3 }, (_, k) => w[k * 3 + 1])),
+)
 export const witnessJoint = jointsOf(witnesses),
   bareJoint = jointsOf(bare)
 function place(r: MovementRig, sets: Float32Array[], out: Float32Array) {

@@ -48,7 +48,9 @@
     "check:studio:library": "tsx checks/studio-library-browser.mjs",
     "render:guides": "tsx checks/studio-library-browser.mjs --record",
     "check:studio:cards": "tsx checks/studio-guide-entry.mjs",
-    "check:hands": "tsx checks/check-hands.ts"
+    "check:hands": "tsx checks/check-hands.ts",
+    "test:gravity": "tsx checks/gravity/run.ts --quiet",
+    "test:gravity:all": "tsx checks/gravity/run.ts --out .gravity-report.json --md .gravity-report.md"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -64,6 +66,7 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "@mujoco/mujoco": "^4.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

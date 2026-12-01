@@ -162,10 +162,27 @@ export type Pose = {
   jaw?: readonly [open: number, side?: number]
   shoulders?: readonly [elevate: number, retract?: number]
   breath?: number
+  /**
+   * Limbs or trunk the person holds up or in place on purpose: `leg` and `other` (the working and
+   * opposite leg), `a` and `b` (the arms), and `trunk` (pelvis, spine and neck). In a guide that
+   * opts into gravity (`GRAVITY` in `physics/policy.ts`) every unlisted segment is relaxed and falls
+   * until it rests on what is below it. An arm with a contact (`ga`, `gb`) counts as held.
+   */
+  held?: readonly ('leg' | 'other' | 'a' | 'b' | 'trunk')[]
+  /**
+   * Poses the body passes through on the way to this beat, evenly spaced in time and eased as one
+   * move (not stopped at each). Each is the pose the beat started from with these changes. For a
+   * movement whose straight-line path would put a limb through the floor or off its course.
+   */
+  via?: readonly Pose[]
 }
 export type Beat = readonly [string, Pose]
 export interface Options {
   both?: boolean
+  /** Seconds between beats, and for the return, when the default 1.7 s (1.25 s for long scores; 1.8 s back) is too brisk. */
+  pace?: number
+  /** `via` poses for the move back to the setup, as on a beat. */
+  returnVia?: readonly Pose[]
   focus?: Focus
   /** Direction from the subject to the teaching camera, when the default framing would hide the movement. */
   view?: Point
@@ -297,21 +314,33 @@ export const open: Fingers = [0, 0, 0, 4, 0, 6],
     thumb: [28, 40, 30, 30, 26],
   }
 export function framesFor(r: Recipe) {
-  const frames: { time: number; label: string; pose: Pose }[] = [
+  const frames: { time: number; label: string; pose: Pose; via?: Pose[] }[] = [
     { time: 0, label: 'Set up', pose: r.setup },
   ]
   let pose = r.setup,
     time = 0
   for (const [label, changes] of r.beats) {
-    pose = { ...pose, ...changes }
-    time += r.beats.length > 4 ? 1.25 : 1.7
-    frames.push({ time, label, pose })
+    const { via, ...rest } = changes
+    const from = pose
+    pose = { ...pose, ...rest }
+    time += r.pace ?? (r.beats.length > 4 ? 1.25 : 1.7)
+    frames.push({
+      time,
+      label,
+      pose,
+      ...(via ? { via: via.map((v) => ({ ...from, ...v })) } : {}),
+    })
   }
   if (r.hold) {
     time += 1.5
     frames.push({ time, label: 'Hold', pose })
   }
-  time += 1.8
-  frames.push({ time, label: 'Return', pose: r.setup })
+  time += r.pace ?? 1.8
+  frames.push({
+    time,
+    label: 'Return',
+    pose: r.setup,
+    ...(r.returnVia ? { via: r.returnVia.map((v) => ({ ...pose, ...v })) } : {}),
+  })
   return frames
 }

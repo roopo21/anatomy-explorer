@@ -220,18 +220,22 @@ export function StudioCamera({ capture }: { capture: boolean }) {
             ? [0, 0.1, -1]
             : angle === 'Overhead'
               ? [0.001, 1, 0]
-              : sideLying
-                ? [0.22, 0.52, 2.6]
-                : focus === 'face'
-                  ? [0.38, 0.09, 2.4]
-                  : focus === 'hand'
-                    ? // From the working side, so the wrist and fingers read in profile, clear of the trunk.
-                      [2.3, 0.8, 1.05]
-                    : focus === 'foot'
-                      ? [1.1, 0.72, 1.65]
-                      : standing
-                        ? [1.1, 0.3, 2.1]
-                        : [2.45, 1.1, 1.35]
+              : // Almost level with the floor, from the front and the side, so a gap under a
+                // heel, a hip or a hand shows against the floor line.
+                angle === 'Floor'
+                ? [0.8 * sign, 0.03, 0.6]
+                : sideLying
+                  ? [0.22, 0.52, 2.6]
+                  : focus === 'face'
+                    ? [0.38, 0.09, 2.4]
+                    : focus === 'hand'
+                      ? // From the working side, so the wrist and fingers read in profile, clear of the trunk.
+                        [2.3, 0.8, 1.05]
+                      : focus === 'foot'
+                        ? [1.1, 0.72, 1.65]
+                        : standing
+                          ? [1.1, 0.3, 2.1]
+                          : [2.45, 1.1, 1.35]
     if (teaching) dir[0] *= sign
     const look = new Vector3(...dir).normalize(),
       right = new Vector3(0, 1, 0).cross(look).normalize(),
