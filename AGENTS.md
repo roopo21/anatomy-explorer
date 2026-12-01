@@ -49,7 +49,7 @@ Any work on an exercise, a Motion Lab clip, a pose, a solver or an artifact that
 moving must use the skills in `.claude/skills/<name>/SKILL.md` (read the file if your tool has no
 skill loader), in this order: `exercise-authoring` (the whole procedure), `biomechanics-physics`
 (contact, balance, joint ranges, rhythms, smoothness; the numbers live in
-`src/motion/physics/policy.ts`), `motion-qa` (render still frames, never video, and run the checks),
+`src/motion/physics/policy.ts`), `gravity-contact` (floor postures and `npm run test:gravity`), `motion-qa` (render still frames, never video, and run the checks),
 plus `hand-grip-poses` for hands and `nerve-glide-views` for nerve glides. New exercises must pass
 `npm run check:physics` without joining `checks/physics-known.json`.
 
