@@ -110,8 +110,18 @@ export const GRAVITY = new Set<AuthoredId>([
  * added float and balance findings (side-lying guides need their own authoring, see the PR).
  */
 export const GRAVITY_POSTURES = new Set<Posture>(['supine'])
+/**
+ * Guides of a gravity posture that stay on their authored pose until someone writes their `held`
+ * list: with the default settle each got a finding it did not have before (the relaxed arm
+ * reconfigures between beats: a pop, a sliding hand, a centre of mass off its base).
+ */
+export const GRAVITY_EXEMPT = new Set<AuthoredId>([
+  'supine-twist',
+  'supine-figure-four',
+  'doorway-hamstring',
+])
 export const gravityOn = (id: AuthoredId) =>
-  GRAVITY.has(id) || GRAVITY_POSTURES.has(scores[id].posture)
+  GRAVITY.has(id) || (GRAVITY_POSTURES.has(scores[id].posture) && !GRAVITY_EXEMPT.has(id))
 
 /** Soft tissue under load flattens a little; bone does not go into the floor. Metres. */
 export const SOFT_SINK = 0.002

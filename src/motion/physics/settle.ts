@@ -19,7 +19,7 @@ import type { AuthoredId } from '../../studio/choreography'
 import type { MovementRig } from '../movementRig'
 import { LIMITS, RELAXED_ARM } from '../anatomy'
 import { centreOfMass, isHandJoint, witnessJoint, worldWitnesses } from './body'
-import { SOFT_SINK } from './policy'
+import { GRAVITY, SOFT_SINK } from './policy'
 import { joints } from '../joints'
 import { lowestHandBone, sitsOnFloor } from '../studio/guides/ground'
 import { scores } from '../../studio/choreography'
@@ -37,7 +37,7 @@ const range = (key: string) => LIMITS[key]
 // Tone is the energy per radian² a segment spends to stay where it was written. It is the
 // segment's gravity moment (mass fraction times lever arm, in metres, per radian) divided by the
 // ~0.45 rad (25 deg) a relaxed limb may drop if nothing stops it.
-const LEG_DOFS = (group: 'leg' | 'other', pose: Pose): Dof[] => {
+const LEG_DOFS = (group: 'leg' | 'other', pose: Pose, kneeLo: number): Dof[] => {
   const cur = pose[group] ?? []
   return [
     { group, at: 0, lo: range('hip.flexion')[0], hi: range('hip.flexion')[1], k: 0.05 },
@@ -46,7 +46,7 @@ const LEG_DOFS = (group: 'leg' | 'other', pose: Pose): Dof[] => {
     // A relaxed knee rests a few degrees past straight, as a leg lying on a floor does: the calf
     // bulges below the heel and hamstring, so the shin tips down onto it. Passive knee extension
     // runs to about 5 degrees (AAOS), inside the rig's own range.
-    { group, at: 2, lo: Math.min(-5, cur[2] ?? 0), hi: range('knee.flexion')[1], k: 0.03 },
+    { group, at: 2, lo: Math.min(kneeLo, cur[2] ?? 0), hi: range('knee.flexion')[1], k: 0.03 },
     {
       group,
       at: 3,
@@ -159,17 +159,21 @@ export function restingLimbs(pose: Pose, posture: string): NonNullable<Pose['hel
 }
 const LYING = new Set(['supine', 'prone', 'side'])
 export function settle(r: MovementRig, id: AuthoredId, pose: Pose, apply: Apply): Settled {
-  const held = new Set(pose.held ?? restingLimbs(pose, scores[id].posture))
+  // Guides listed in GRAVITY were authored with an unspecified `held` meaning nothing is held; the
+  // guides that get gravity from their posture take the pose's own angles instead.
+  const held = new Set(pose.held ?? (GRAVITY.has(id) ? [] : restingLimbs(pose, scores[id].posture)))
   // A hand that has a contact is put there by the contact, so that arm is not relaxed.
   for (const [arm, reach] of [
     ['a', pose.ga],
     ['b', pose.gb],
   ] as const)
     if (reach && reach !== 'free') held.add(arm)
+  // A knee may rest past straight only in the guides that get gravity from their posture.
+  const kneeLo = GRAVITY.has(id) ? 0 : -5
   const dofs: Dof[] = [
     ...(held.has('trunk') ? [] : TRUNK_DOFS(pose)),
-    ...(held.has('leg') ? [] : LEG_DOFS('leg', pose)),
-    ...(held.has('other') ? [] : LEG_DOFS('other', pose)),
+    ...(held.has('leg') ? [] : LEG_DOFS('leg', pose, kneeLo)),
+    ...(held.has('other') ? [] : LEG_DOFS('other', pose, kneeLo)),
     ...(held.has('a') ? [] : ARM_DOFS('a', pose)),
     ...(held.has('b') ? [] : ARM_DOFS('b', pose)),
   ]
