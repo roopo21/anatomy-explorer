@@ -5,7 +5,7 @@ import { indexOfJoint, joints, local, type Joint } from '../../joints'
 import { digitTips } from '../../distalJoints'
 import type { MovementRig } from '../../movementRig'
 import { scores, type AuthoredId } from '../../../studio/choreography'
-import { GRAVITY, SOFT_SINK } from '../../physics/policy'
+import { gravityOn, SOFT_SINK } from '../../physics/policy'
 import { bareJoint, isHandJoint, worldBare } from '../../physics/body'
 import { carriedByProp, propSurface, type Surface } from '../../physics/props'
 const samples = cloud.map((row, i) =>
@@ -127,7 +127,7 @@ export function groundGuide(
   planted: readonly boolean[] = [true, true],
 ) {
   restBody(r, id, lowerOnly, planted)
-  if (GRAVITY.has(id)) clearBareTissue(r)
+  if (gravityOn(id)) clearBareTissue(r)
 }
 const bareBuffer = new Float32Array(bareJoint.length * 3)
 /** The bare atlas muscles under the skin may not sink more than a few millimetres into the floor. */
@@ -170,7 +170,7 @@ function restBody(
       }
       rest = Math.min(rest, h)
     }
-    const floorAt = GRAVITY.has(id) ? 0.001 - SOFT_SINK : 0.001
+    const floorAt = gravityOn(id) ? 0.001 - SOFT_SINK : 0.001
     r.root.position.y += floorAt - rest
     return
   }
@@ -216,7 +216,7 @@ function restBody(
       : gear.includes('pillow')
         ? [0, 1, 2]
         : [0, 1, 2, 3, 4, 5]
-    const floorAt = GRAVITY.has(id) ? 0.001 - SOFT_SINK : 0.001
+    const floorAt = gravityOn(id) ? 0.001 - SOFT_SINK : 0.001
     r.root.position.y += Math.max(
       step + floorAt - low,
       support ? support - lowestOn(r, onEquipment) : -Infinity,

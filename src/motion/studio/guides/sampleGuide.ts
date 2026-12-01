@@ -20,7 +20,7 @@ import {
   type FootMark,
 } from './supports'
 import { postures } from './postures'
-import { GRAVITY } from '../../physics/policy'
+import { gravityOn } from '../../physics/policy'
 import { settlePose } from '../../physics/settle'
 import {
   articulateArm,
@@ -125,7 +125,7 @@ function poseAt(
 ) {
   let p: Pose = { ...postures[scores[id].posture].pose, ...frame }
   // Relaxed limbs fall until they rest on what is below them, before anything is placed.
-  if (GRAVITY.has(id)) p = settlePose(r, id, p, applyAngles)
+  if (gravityOn(id)) p = settlePose(r, id, p, applyAngles)
   applyAngles(r, id, p)
   r.root.updateMatrixWorld(true)
   if (id === 'inchworm') {

@@ -437,8 +437,8 @@ export const trunk = {
     // Holding the frame at arm's length lets the hips go back and low as a counterweight: heels
     // flat, knees over the toes, the spine long and leaning only a little.
     {
-      leg: [125, 8, 140, -30],
-      other: [125, 8, 140, -30],
+      leg: [104, 8, 118, -24],
+      other: [104, 8, 118, -24],
       spine: [14, 0, 0],
       shift: [0, 0, -0.2],
       breath: 1,

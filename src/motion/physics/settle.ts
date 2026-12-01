@@ -43,8 +43,10 @@ const LEG_DOFS = (group: 'leg' | 'other', pose: Pose): Dof[] => {
     { group, at: 0, lo: range('hip.flexion')[0], hi: range('hip.flexion')[1], k: 0.05 },
     { group, at: 1, lo: range('hip.abduction')[0], hi: range('hip.abduction')[1] - 2, k: 0.05 },
     { group, at: 4, lo: range('hip.rotation')[0] + 2, hi: range('hip.rotation')[1] - 2, k: 0.04 },
-    // A relaxed knee does not hyperextend past straight unless authored that way.
-    { group, at: 2, lo: Math.min(0, cur[2] ?? 0), hi: range('knee.flexion')[1], k: 0.03 },
+    // A relaxed knee rests a few degrees past straight, as a leg lying on a floor does: the calf
+    // bulges below the heel and hamstring, so the shin tips down onto it. Passive knee extension
+    // runs to about 5 degrees (AAOS), inside the rig's own range.
+    { group, at: 2, lo: Math.min(-5, cur[2] ?? 0), hi: range('knee.flexion')[1], k: 0.03 },
     {
       group,
       at: 3,
@@ -131,8 +133,33 @@ export type Settled = {
 export function settlePose(r: MovementRig, id: AuthoredId, pose: Pose, apply: Apply): Pose {
   return settle(r, id, pose, apply).pose
 }
+/**
+ * What a lying person holds up when the pose does not say: the trunk keeps its curve, a leg that
+ * is nearly straight along the floor (hip within -20..25, knee under 25 degrees) rests, an arm
+ * that hangs at the side (under 35 degrees of elevation, elbow under 70) rests, and anything
+ * lifted or bent further is held. Every other posture holds the whole body, as an upright person
+ * does, and settles nothing. A pose that lifts a limb on purpose can still say so in `held`.
+ */
+export function restingLimbs(pose: Pose, posture: string): NonNullable<Pose['held']> {
+  const all = ['trunk', 'leg', 'other', 'a', 'b'] as const
+  if (!LYING.has(posture)) return all
+  const held: (typeof all)[number][] = ['trunk']
+  for (const l of ['leg', 'other'] as const) {
+    const hip = pose[l]?.[0] ?? 0,
+      knee = pose[l]?.[2] ?? 0
+    if (!(hip < 25 && hip > -20 && knee < 25)) held.push(l)
+  }
+  for (const a of ['a', 'b'] as const) {
+    const arm = pose[a] ?? RELAXED_ARM,
+      elevation = Math.max(Math.abs(arm[0] ?? 0), Math.abs(arm[1] ?? 0)),
+      elbow = arm[2] ?? 0
+    if (!(elevation < 35 && elbow < 70)) held.push(a)
+  }
+  return held
+}
+const LYING = new Set(['supine', 'prone', 'side'])
 export function settle(r: MovementRig, id: AuthoredId, pose: Pose, apply: Apply): Settled {
-  const held = new Set(pose.held ?? [])
+  const held = new Set(pose.held ?? restingLimbs(pose, scores[id].posture))
   // A hand that has a contact is put there by the contact, so that arm is not relaxed.
   for (const [arm, reach] of [
     ['a', pose.ga],

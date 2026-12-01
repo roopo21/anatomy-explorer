@@ -5,7 +5,7 @@ import { solveLimb, worldRotation, type MovementRig } from '../../movementRig'
 import { legFrame, turn, type Side } from '../../anatomy'
 import { ANKLE_Y } from '../../joints'
 import { flatPalmOrientation, palmOrientation } from '../handOrientation'
-import { GRAVITY } from '../../physics/policy'
+import { gravityOn } from '../../physics/policy'
 import { lowestHand } from './ground'
 import { palmPad } from '../anchors'
 import { placeHand } from './contacts'
@@ -196,7 +196,7 @@ export function prepareSupports(r: MovementRig, id: AuthoredId, p: Pose) {
           : id === 'double-knee-to-chest'
             ? [12, 15].filter((i) => ((i === 12 ? p.leg?.[0] : p.other?.[0]) ?? 0) < 80)
             : [12, 15]
-      for (const i of legs) supportFoot(r, i, GRAVITY.has(id) ? 0.016 : 0)
+      for (const i of legs) supportFoot(r, i, gravityOn(id) ? 0.016 : 0)
     }
   } else if (posture === 'chair' || posture === 'figureFour') {
     for (const i of [12, 15]) {
@@ -250,7 +250,7 @@ export function clearFloorArms(r: MovementRig, id: AuthoredId, p?: Pose) {
     return
   for (const s of [1, -1]) {
     const reach = s === 1 ? p?.ga : p?.gb
-    if (GRAVITY.has(id) && reach && reach !== 'free') continue
+    if (gravityOn(id) && reach && reach !== 'free') continue
     const arm = s === 1 ? 6 : 9
     for (let pass = 0; pass < 2; pass++) {
       r.root.updateMatrixWorld(true)

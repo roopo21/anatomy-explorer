@@ -2,7 +2,7 @@
  * Tolerances and documented exceptions for the physics checks and solvers. Keep every number here
  * so a skill, a check and a solver quote the same one. All lengths are metres, angles radians.
  */
-import type { AuthoredId } from '../../studio/choreography'
+import { scores, type AuthoredId } from '../../studio/choreography'
 import type { Posture } from '../../studio/choreography/types'
 
 export const TOL = {
@@ -99,6 +99,19 @@ export const GRAVITY = new Set<AuthoredId>([
   'sphinx',
   'childs-pose',
 ])
+
+/**
+ * Postures whose guides settle under gravity by default: every one of their guides, so a new
+ * lying guide cannot hover without someone deciding it should. What the person holds up on
+ * purpose is named in `held`; with no `held` the pose's own angles decide (`restingLimbs` in
+ * settle.ts: a limb along the floor or hanging at the side rests, anything lifted is held).
+ * A posture joins this list family by family, after `npm run test:gravity` and `check:physics`
+ * show no new findings for it. Prone and side-lying were tried and left out: their default settle
+ * added float and balance findings (side-lying guides need their own authoring, see the PR).
+ */
+export const GRAVITY_POSTURES = new Set<Posture>(['supine'])
+export const gravityOn = (id: AuthoredId) =>
+  GRAVITY.has(id) || GRAVITY_POSTURES.has(scores[id].posture)
 
 /** Soft tissue under load flattens a little; bone does not go into the floor. Metres. */
 export const SOFT_SINK = 0.002
