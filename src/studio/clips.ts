@@ -5,7 +5,7 @@ import type { GuideKind } from '../guides/library/types'
 
 export type Side = 'left' | 'right'
 export type Figure = 'anatomy' | 'human' | 'bones' | 'pair' | 'muscles'
-export type Angle = 'Teaching' | 'Side' | 'Front' | 'Back' | 'Overhead' | 'Focus'
+export type Angle = 'Teaching' | 'Side' | 'Front' | 'Back' | 'Overhead' | 'Floor' | 'Focus'
 export type Phase = readonly [number, string]
 type Clip = {
   name: string

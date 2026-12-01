@@ -47,7 +47,7 @@ export function initialSession(params: URLSearchParams): Session {
         ? figure
         : 'anatomy',
     angle:
-      (['Teaching', 'Side', 'Front', 'Back', 'Overhead', 'Focus'] as Angle[]).find(
+      (['Teaching', 'Side', 'Front', 'Back', 'Overhead', 'Floor', 'Focus'] as Angle[]).find(
         (a) => a === params.get('angle'),
       ) ?? 'Teaching',
     detail: params.get('detail') === '1',

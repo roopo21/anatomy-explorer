@@ -5,6 +5,8 @@ import { indexOfJoint, joints, local, type Joint } from '../../joints'
 import { digitTips } from '../../distalJoints'
 import type { MovementRig } from '../../movementRig'
 import { scores, type AuthoredId } from '../../../studio/choreography'
+import { GRAVITY, SOFT_SINK } from '../../physics/policy'
+import { bareJoint, isHandJoint, worldBare } from '../../physics/body'
 import { carriedByProp, propSurface, type Surface } from '../../physics/props'
 const samples = cloud.map((row, i) =>
   Float32Array.from(row, (n, k) => n / 1000 - joints[i][2][k % 3]),
@@ -124,6 +126,27 @@ export function groundGuide(
   lowerOnly = false,
   planted: readonly boolean[] = [true, true],
 ) {
+  restBody(r, id, lowerOnly, planted)
+  if (GRAVITY.has(id)) clearBareTissue(r)
+}
+const bareBuffer = new Float32Array(bareJoint.length * 3)
+/** The bare atlas muscles under the skin may not sink more than a few millimetres into the floor. */
+function clearBareTissue(r: MovementRig) {
+  r.root.updateMatrixWorld(true)
+  const w = worldBare(r, bareBuffer)
+  let low = Infinity
+  for (let i = 0, k = 1; i < bareJoint.length; i++, k += 3)
+    if (!isHandJoint(bareJoint[i])) low = Math.min(low, w[k])
+  // A few millimetres only: a larger gap is the pose's, not the tissue's.
+  // The floor check allows 5 mm of tissue into the floor; beyond that the body is lifted to it.
+  if (low < -0.005) r.root.position.y += Math.min(0.01, -0.0048 - low)
+}
+function restBody(
+  r: MovementRig,
+  id: AuthoredId,
+  lowerOnly = false,
+  planted: readonly boolean[] = [true, true],
+) {
   const score = scores[id],
     p = score.posture,
     gear = score.gear ?? []
@@ -147,7 +170,8 @@ export function groundGuide(
       }
       rest = Math.min(rest, h)
     }
-    r.root.position.y += 0.001 - rest
+    const floorAt = GRAVITY.has(id) ? 0.001 - SOFT_SINK : 0.001
+    r.root.position.y += floorAt - rest
     return
   }
   if (!lowerOnly)
@@ -192,8 +216,9 @@ export function groundGuide(
       : gear.includes('pillow')
         ? [0, 1, 2]
         : [0, 1, 2, 3, 4, 5]
+    const floorAt = GRAVITY.has(id) ? 0.001 - SOFT_SINK : 0.001
     r.root.position.y += Math.max(
-      step + 0.001 - low,
+      step + floorAt - low,
       support ? support - lowestOn(r, onEquipment) : -Infinity,
     )
   }

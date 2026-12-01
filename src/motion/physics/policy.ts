@@ -82,3 +82,23 @@ export const TRAVELLING = new Set<AuthoredId>([
   // The feet walk forward under the body as it rolls out over the ball.
   'ball-backbend',
 ])
+
+/**
+ * Guides whose relaxed limbs are settled under gravity (`physics/settle.ts`): each limb that the
+ * pose does not hold up on purpose (`held` in the pose) falls until it rests on the floor. A guide
+ * opts in after its stills have been reviewed with the `gravity-contact` skill.
+ */
+export const GRAVITY = new Set<AuthoredId>([
+  'lying-leg-crossover',
+  'knee-to-chest',
+  'double-knee-to-chest',
+  'ninety-ninety',
+  'full-body-reach',
+  'femoral-slider-prone',
+  'cobra',
+  'sphinx',
+  'childs-pose',
+])
+
+/** Soft tissue under load flattens a little; bone does not go into the floor. Metres. */
+export const SOFT_SINK = 0.002

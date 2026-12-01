@@ -20,6 +20,8 @@ import {
   type FootMark,
 } from './supports'
 import { postures } from './postures'
+import { GRAVITY } from '../../physics/policy'
+import { settlePose } from '../../physics/settle'
 import {
   articulateArm,
   isHinged,
@@ -61,16 +63,10 @@ const hinged = new Set([
   'split',
 ])
 const sides = [1, -1] as const
-function poseAt(
-  r: MovementRig,
-  id: AuthoredId,
-  frame: Pose,
-  phase: number,
-  before: (Quaternion | undefined)[] = [],
-) {
+/** Put the rig into the authored angles of a pose: no contacts, supports or solvers yet. */
+export function applyAngles(r: MovementRig, id: AuthoredId, p: Pose) {
   const score = scores[id],
     base = postures[score.posture],
-    p = { ...base.pose, ...frame },
     offset = p.shift ?? [0, 0, 0]
   restPose(r)
   r.root.position.set(offset[0], base.y + offset[1], (base.z ?? 0.06) + offset[2])
@@ -119,6 +115,18 @@ function poseAt(
     )
     setToes(r, s, act ? p.toes : p.otherToes)
   }
+}
+function poseAt(
+  r: MovementRig,
+  id: AuthoredId,
+  frame: Pose,
+  phase: number,
+  before: (Quaternion | undefined)[] = [],
+) {
+  let p: Pose = { ...postures[scores[id].posture].pose, ...frame }
+  // Relaxed limbs fall until they rest on what is below them, before anything is placed.
+  if (GRAVITY.has(id)) p = settlePose(r, id, p, applyAngles)
+  applyAngles(r, id, p)
   r.root.updateMatrixWorld(true)
   if (id === 'inchworm') {
     inchworm(r, phase)
@@ -134,7 +142,7 @@ function poseAt(
   placeHand(r, id, p.ga, 1, p.ha, p.ea, false, before[0])
   placeHand(r, id, p.gb, -1, p.hb, p.eb, false, before[1])
   floorHands(r, id, p)
-  clearFloorArms(r, id)
+  clearFloorArms(r, id, p)
 }
 /**
  * A hand that rests on the floor must be able to get there. Where the shoulder is further from its
@@ -150,17 +158,18 @@ function leanToReach(r: MovementRig, id: AuthoredId, p: Pose) {
       aim = s === 1 ? p.ha : p.hb
     if (!reach || reach === 'free') return []
     const pts = contactPoints(r, id, reach, s, aim)
-    return pts && pts[0].y < 0.1 ? [{ s, goal: pts[0] }] : []
+    return pts && pts[0].y < 0.1 ? [{ s, goal: pts[0], tips: aim?.[3] === 'tips' }] : []
   })
   if (!goals.length) return
   const arm = (s: number) => (s === 1 ? 6 : 9),
-    length = (s: number) => r.rest[arm(s) + 1].length() + r.rest[arm(s) + 2].length() + 0.04
+    length = (s: number, tips: boolean) =>
+      r.rest[arm(s) + 1].length() + r.rest[arm(s) + 2].length() + (tips ? 0.13 : 0.04)
   const short = () => {
     r.root.updateMatrixWorld(true)
     return Math.max(
       ...goals.map(
-        ({ s, goal }) =>
-          r.bones[arm(s)].getWorldPosition(new Vector3()).distanceTo(goal) - length(s),
+        ({ s, goal, tips }) =>
+          r.bones[arm(s)].getWorldPosition(new Vector3()).distanceTo(goal) - length(s, tips),
       ),
     )
   }
@@ -232,6 +241,8 @@ type Key = {
   aims: (Aim | undefined)[]
   elbows: (Point | undefined)[]
   pose: Pose
+  /** A waypoint between two beats, not a beat: the move through it is eased as one. */
+  via?: boolean
 }
 const cache = new Map<AuthoredId, Key[]>()
 /** A hand's world orientation as seen from `bone`, or the world when the bone is −1. */
@@ -253,12 +264,12 @@ function keysFor(id: AuthoredId) {
     score = scores[id]
   const keys: Key[] = [],
     solved = new Map<string, Key>()
-  score.frames.forEach((f, phase) => {
+  const solve = (f: { time: number; pose: Pose }, phase: number, via = false) => {
     // A beat that repeats an earlier pose, such as the return to the start, arrives exactly
     // where that pose was, so a repeated take has no seam. The inchworm's stages travel.
     const same = id === 'inchworm' ? undefined : solved.get(JSON.stringify(f.pose))
     if (same) {
-      keys.push({ ...same, time: f.time })
+      keys.push({ ...same, time: f.time, via })
       return
     }
     // A hand that stays on the same contact as in the previous beat keeps its turn on it.
@@ -317,8 +328,16 @@ function keysFor(id: AuthoredId) {
     }
     fitGuideGrips(r, id, reach)
     const key = capture()
-    keys.push(key)
+    keys.push(via ? { ...key, via } : key)
     solved.set(JSON.stringify(f.pose), key)
+  }
+  score.frames.forEach((f, phase) => {
+    // Waypoints go in first, evenly spaced between the previous beat and this one.
+    const from = keys.at(-1)?.time ?? 0
+    f.via?.forEach((pose, k) =>
+      solve({ time: from + ((f.time - from) * (k + 1)) / (f.via!.length + 1), pose }, phase, true),
+    )
+    solve(f, phase)
   })
   r.skeleton.dispose()
   cache.set(id, keys)
@@ -395,16 +414,32 @@ export function sampleGuideRaw(r: MovementRig, id: AuthoredId, at: number, side:
   const keys = keysFor(id),
     // A take that returns to its first beat ends on exactly that pose.
     time = at >= keys.at(-1)!.time && keys.at(-1)!.rotations === keys[0].rotations ? 0 : at,
-    i = keys.findIndex((k) => k.time >= time),
-    a = keys[Math.max(0, i - 1)],
+    i = keys.findIndex((k) => k.time >= time)
+  let a = keys[Math.max(0, i - 1)],
     b = keys[i < 0 ? keys.length - 1 : i]
-  const u = b.time === a.time ? 0 : (time - a.time) / (b.time - a.time),
+  let u = b.time === a.time ? 0 : (time - a.time) / (b.time - a.time),
     f = u * u * (3 - 2 * u)
+  const passing = a.via || b.via
+  if (passing) {
+    // Between two beats with waypoints: the whole move eases once, and the waypoints (evenly
+    // spaced) are passed at a steady pace rather than stopped at.
+    let from = keys.indexOf(a),
+      to = keys.indexOf(b)
+    while (keys[from].via) from--
+    while (keys[to].via) to++
+    const span = keys[to].time - keys[from].time,
+      v = (time - keys[from].time) / span,
+      eased = keys[from].time + v * v * (3 - 2 * v) * span,
+      j = keys.findIndex((k, n) => n > from && k.time >= eased - 1e-9)
+    a = keys[j - 1]
+    b = keys[j]
+    u = f = (eased - a.time) / (b.time - a.time)
+  }
   r.root.position.lerpVectors(a.root, b.root, f)
   // A free hand follows the arm into a gesture. Warp the interval by up to 45 ms,
   // returning exactly to each authored beat even when sampling out of order.
   const lag = (n: number) => {
-    if (contactKind(a.reach[n]) || contactKind(b.reach[n]) || b.time === a.time) return f
+    if (passing || contactKind(a.reach[n]) || contactKind(b.reach[n]) || b.time === a.time) return f
     const v = u - (0.045 / (b.time - a.time)) * 4 * u * (1 - u)
     return v * v * (3 - 2 * v)
   }
@@ -596,9 +631,17 @@ function holdFeet(r: MovementRig, id: AuthoredId, a: Key, b: Key, f: number) {
 const BAKE_HZ = 60,
   SIGMA = 1.6,
   RADIUS = 5
-const KERNEL = Array.from({ length: 2 * RADIUS + 1 }, (_, i) =>
-  Math.exp(-((i - RADIUS) ** 2) / (2 * SIGMA * SIGMA)),
-)
+/**
+ * A guide that passes through many waypoints (`via`) turns at each one, so its track is smoothed
+ * over about 0.1 s instead: the turns of a piecewise path would otherwise show as jerk.
+ */
+const WIDE = new Set<AuthoredId>(['ninety-ninety'])
+const kernelOf = (sigma: number, radius: number) =>
+  Array.from({ length: 2 * radius + 1 }, (_, i) =>
+    Math.exp(-((i - radius) ** 2) / (2 * sigma * sigma)),
+  )
+const NARROW = kernelOf(SIGMA, RADIUS),
+  BROAD = kernelOf(3.5, 11)
 type Baked = { n: number; root: Float64Array; frames: Float64Array[] }
 const baked = new Map<AuthoredId, Baked>(),
   bakeOrder: AuthoredId[] = []
@@ -611,6 +654,8 @@ function bake(id: AuthoredId): Baked {
   bakeRig ??= createMovementRig()
   const rig = bakeRig,
     end = keysFor(id).at(-1)!.time,
+    RADIUS = WIDE.has(id) ? 11 : 5,
+    KERNEL = WIDE.has(id) ? BROAD : NARROW,
     n = Math.ceil(end * BAKE_HZ) + 1 + RADIUS
   const raw: Float64Array[] = []
   for (let k = 0; k < n; k++) {
@@ -653,6 +698,8 @@ function bake(id: AuthoredId): Baked {
     Math.max(0, Math.min(EASE, Math.floor((to - from) / 2)))
   for (let i = 1; i < keys.length; i++) {
     const at = frameOf(i)
+    // A waypoint is passed, not arrived at: there is no seam to carry away.
+    if (keys[i].via) continue
     if (keys[i].rotations === keys[i - 1].rotations) {
       // Leaving a hold: the frames after it are pulled back to the hold's pose and released.
       const count = at + 1 < n ? room(i + 1 < keys.length ? frameOf(i + 1) : n, at) : 0

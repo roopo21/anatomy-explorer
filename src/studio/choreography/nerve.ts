@@ -5,6 +5,7 @@ import {
   softFist,
   instep,
   hands,
+  onFloor,
   type Fingers,
   type Recipe,
   type Leg,
@@ -241,13 +242,28 @@ export const nerve = {
     ['Draw the toes up', { leg: [92, 0, 26, -15] }],
     ['Bend the knee and point the foot', { leg: [92, 0, 85, 20] }],
   ]),
-  'femoral-slider-prone': seq('prone', { ga: 'crown', gb: 'crown' }, [
+  'femoral-slider-prone': seq(
+    'prone',
+    {
+      leg: [0, 0, 1, 60],
+      other: [0, 0, 1, 60],
+      neck: [8, 0, 0],
+      a: [150, 32, 110, 45, 0, -72],
+      b: [148, 32, 108, 45, 0, -72],
+      f: onFloor,
+      g: onFloor,
+    },
     [
-      'Bend one knee while lifting the head to look up',
-      { leg: [-3, 0, 100], spine: [-8, 0, 0], neck: [-22, 0, 0] },
+      [
+        'Bend one knee while lifting the head to look up',
+        { leg: [-3, 0, 100], spine: [-8, 0, 0], neck: [-24, 0, 0], held: ['leg', 'trunk'] },
+      ],
+      [
+        'Lower the leg and the head together',
+        { leg: [0, 0, 1, 60], spine: [0, 0, 0], neck: [8, 0, 0], held: [] },
+      ],
     ],
-    ['Lower the leg and the head together', { leg: [0, 0, 4], spine: [0, 0, 0], neck: [0, 0, 0] }],
-  ]),
+  ),
   'femoral-slider-side-lying': seq(
     'side',
     // Top leg bent with the hand on the top of the foot; the bottom knee hugged to the chest.

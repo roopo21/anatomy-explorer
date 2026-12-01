@@ -15,16 +15,34 @@ const across: Arm = [0, 85, 8, 5],
   // Arms overhead, palms facing each other.
   raised: Arm = [160, 8, 6, 90],
   bent: Leg = [47, 0, 89],
-  hug: Leg = [115, 7, 98]
+  hug: Leg = [132, 7, 105]
 // Palms on the back of the pelvis, fingers pointing down.
 const palmsOnHips = (s: number): Aim => [[-s * 0.35, -1, 0], [0, 0, 1], 'pelvis', 'palm']
 export const trunk = {
   'childs-pose': st(
     'heelSit',
     // Knees slightly apart so the trunk settles between the thighs, buttocks toward the heels.
-    { leg: [68, 8, 150], other: [68, 8, 150], a: [75, 8, 8], b: [75, 8, 8] },
+    {
+      leg: [60, 8, 150],
+      other: [60, 8, 150],
+      a: [-4, 14, 16],
+      b: [-4, 14, 16],
+      held: ['leg', 'other', 'trunk'],
+    },
     'Fold over the thighs and reach forward',
-    { pelvis: [34, 0, 0], spine: [68, 0, 0], neck: [12, 0, 0], a: raised, b: raised, breath: 1 },
+    {
+      pelvis: [34, 0, 0],
+      spine: [69, 0, 0],
+      neck: [14, 0, 0],
+      a: [158, 8, 12, 155],
+      b: [158, 8, 12, 155],
+      ga: ['floor', -0.02, 0, 0.16],
+      gb: ['floor', 0.02, 0, 0.16],
+      f: onFloor,
+      g: onFloor,
+      breath: 1,
+      held: ['leg', 'other', 'trunk'],
+    },
     both,
   ),
   'childs-pose-side-reach': st(
@@ -219,16 +237,38 @@ export const trunk = {
   ]),
   cobra: st(
     'prone',
-    { ga: 'floor', gb: 'floor', a: [-9, 12, 89], b: [-9, 12, 89] },
+    {
+      leg: [0, 0, 1, 60],
+      other: [0, 0, 1, 60],
+      ga: 'floor',
+      gb: 'floor',
+      a: [-9, 12, 89],
+      b: [-9, 12, 89],
+    },
     'Press up while the pelvis stays down',
-    { spine: [-38, 0, 0], neck: [-14, 0, 0] },
+    { spine: [-38, 0, 0], neck: [-14, 0, 0], held: ['trunk'] },
     both,
   ),
   sphinx: st(
     'prone',
-    { a: [15, 6, 77], b: [15, 6, 77], f: onFloor, g: onFloor },
+    {
+      leg: [0, 0, 1, 60],
+      other: [0, 0, 1, 60],
+      pelvis: [-3, 0, 0],
+      neck: [8, 0, 0],
+      a: [150, 32, 108, 45, 0, -72],
+      b: [148, 32, 106, 45, 0, -72],
+      f: onFloor,
+      g: onFloor,
+    },
     'Prop on the forearms and lengthen the chest',
-    { spine: [-31, 0, 0], neck: [-12, 0, 0], breath: 1 },
+    {
+      pelvis: [-3, 0, 0],
+      spine: [-31, 0, 0],
+      neck: [-12, 0, 0],
+      breath: 0.3,
+      held: ['trunk', 'a', 'b'],
+    },
     both,
   ),
   'standing-back-bend': st(
@@ -320,18 +360,34 @@ export const trunk = {
     'Reach away from the crossed back leg',
     { spine: [0, 0, -26], shift: [0.038, 0, 0] },
   ),
-  // Start with the knee bent and the hands at the sides; clasp the shin and draw it to the chest.
-  'knee-to-chest': st('supine', { leg: [82, 3, 91] }, 'Draw the shin toward the chest', {
-    leg: [133, 7, 105],
-    ga: 'Ashin',
-    gb: 'Ashin',
-  }),
+  // Lie supine with legs straight (or hook-lying in double); draw the knee to the chest and clasp the shin.
+  'knee-to-chest': st(
+    'supine',
+    { leg: [0, 0, 2], other: [0, 0, 2] },
+    'Draw the shin toward the chest',
+    {
+      leg: [133, 7, 105],
+      held: ['leg'],
+      ga: 'Ashin',
+      gb: 'Ashin',
+    },
+  ),
   'double-knee-to-chest': seq(
     'supine',
-    { leg: bent, other: bent },
+    { leg: bent, other: bent, held: ['leg', 'other'] },
     [
-      ['Bring up the first knee', { leg: hug, ga: 'Ashin' }],
-      ['Bring up the second knee', { other: hug, gb: 'Bshin', spine: [8, 0, 0] }],
+      ['Bring up the first knee', { leg: hug, ga: 'Ashin', held: ['leg', 'other'] }],
+      [
+        'Bring up the second knee',
+        {
+          other: hug,
+          gb: 'Bshin',
+          pelvis: [-8, 0, 0],
+          spine: [4, 0, 0],
+          neck: [-8, 0, 0],
+          held: ['leg', 'other'],
+        },
+      ],
     ],
     both,
   ),

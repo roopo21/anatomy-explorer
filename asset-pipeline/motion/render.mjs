@@ -33,7 +33,7 @@ if (
   !isClip(clip) ||
   !['human', 'anatomy', 'bones', 'both'].includes(figure) ||
   !['left', 'right'].includes(side) ||
-  !['Teaching', 'Side', 'Front', 'Back', 'Overhead'].includes(angle)
+  !['Teaching', 'Side', 'Front', 'Back', 'Overhead', 'Floor'].includes(angle)
 )
   throw Error('Unknown clip, figure, side or camera angle.')
 const project = v.project ? readProject(await readFile(v.project, 'utf8')) : null

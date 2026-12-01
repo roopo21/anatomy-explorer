@@ -29,6 +29,7 @@ let count = 0,
   worst = 0
 for (const tier of ['human', 'preview', 'full']) {
   for (const name of Object.keys(scores)) {
+    if (process.env.GEOMETRY_ONLY && !process.env.GEOMETRY_ONLY.split(',').includes(name)) continue
     const id = name as ClipId,
       info = clips[id]
     for (const side of (info.unilateral ? ['left', 'right'] : ['left']) as Side[]) {
